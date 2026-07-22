@@ -10,9 +10,18 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 import customtkinter as ctk
 
-# Add current directory to path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from downloader_engine import HackerBoardInstallerEngine
+# Ensure current directory and src directory are in sys.path
+current_dir = os.path.dirname(os.path.abspath(__file__))
+if current_dir not in sys.path:
+    sys.path.insert(0, current_dir)
+parent_dir = os.path.dirname(current_dir)
+if parent_dir not in sys.path:
+    sys.path.insert(0, parent_dir)
+
+try:
+    import downloader_engine
+except ImportError:
+    from src import downloader_engine
 
 # CustomTkinter Theme Setup
 ctk.set_appearance_mode("Dark")
@@ -22,7 +31,7 @@ class HackerBoardInstallerApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("HackerBoard Library Installer v1.0 - Naviworks-LabCOR")
+        self.title("HackerBoard Arduino Library Installer v1.0 - Naviworks-LabCOR")
         self.geometry("920 x 740")
         self.minsize(860, 680)
 
@@ -42,7 +51,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         header_title = ctk.CTkLabel(
             header_frame,
-            text="⚡ HACKERBOARD LIBRARY INSTALLER",
+            text="⚡ HACKERBOARD ARDUINO INSTALLER",
             font=ctk.CTkFont(size=22, weight="bold"),
             text_color="#89B4FA"
         )
@@ -50,7 +59,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         header_sub = ctk.CTkLabel(
             header_frame,
-            text="Naviworks-LabCOR 드론 프로토콜 파서 & 공격/방어 라이브러리 자동 설치기",
+            text="Naviworks-LabCOR 아두이노 라이브러리 소스코드 및 공격/방어 모듈 자동 설치기",
             font=ctk.CTkFont(size=13),
             text_color="#A6ADC8"
         )
@@ -138,7 +147,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         self.install_btn = ctk.CTkButton(
             action_frame,
-            text="🚀 선택한 시나리오 라이브러리 설치 시작",
+            text="🚀 아두이노 라이브러리 설치 시작",
             font=ctk.CTkFont(size=16, weight="bold"),
             height=46,
             fg_color="#89B4FA",
@@ -288,7 +297,7 @@ class HackerBoardInstallerApp(ctk.CTk):
         ).start()
 
     def _run_installer_thread(self, target_dir, category, scenario, set_env):
-        engine = HackerBoardInstallerEngine(
+        engine = downloader_engine.HackerBoardInstallerEngine(
             target_dir=target_dir,
             category=category,
             scenario=scenario,
@@ -309,13 +318,13 @@ class HackerBoardInstallerApp(ctk.CTk):
 
     def _on_install_complete(self, success, result):
         self.is_installing = False
-        self.install_btn.configure(state="normal", text="🚀 선택한 시na리오 라이브러리 설치 시작")
+        self.install_btn.configure(state="normal", text="🚀 아두이노 라이브러리 설치 시작")
 
         if success:
             self.status_badge.configure(text=" ✅ 설치 완료 ", text_color="#A6E3A1")
             messagebox.showinfo(
                 "설치 완료",
-                f"해커보드 라이브러리 설치가 성공적으로 완료되었습니다!\n\n"
+                f"해커보드 아두이노 라이브러리 설치가 성공적으로 완료되었습니다!\n\n"
                 f"・ 설치 경로: {result['target_dir']}\n"
                 f"・ 신규 설치: {result['installed_count']}개 파일\n"
                 f"・ 중복 제외(Skip): {result['skipped_count']}개 파일"
