@@ -1,3 +1,0 @@
-# DroneHack
-
-DroneHack project repository.

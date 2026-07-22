@@ -1,0 +1,332 @@
+"""
+HackerBoard Library Installer GUI App
+Modern Dark Theme Desktop Application built with CustomTkinter
+"""
+import os
+import sys
+import threading
+import time
+import tkinter as tk
+from tkinter import filedialog, messagebox
+import customtkinter as ctk
+
+# Add current directory to path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from downloader_engine import HackerBoardInstallerEngine
+
+# CustomTkinter Theme Setup
+ctk.set_appearance_mode("Dark")
+ctk.set_default_color_theme("blue")
+
+class HackerBoardInstallerApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+
+        self.title("HackerBoard Library Installer v1.0 - Naviworks-LabCOR")
+        self.geometry("920 x 740")
+        self.minsize(860, 680)
+
+        # State Variables
+        self.selected_category = tk.StringVar(value="RF")
+        self.selected_scenario = tk.StringVar(value="ATTACK")
+        self.target_path_var = tk.StringVar(value=r"C:\HackerBoard")
+        self.auto_env_var = tk.BooleanVar(value=True)
+        self.is_installing = False
+
+        self._build_ui()
+
+    def _build_ui(self):
+        # 1. Header Frame
+        header_frame = ctk.CTkFrame(self, corner_radius=12, fg_color="#1E1E2E")
+        header_frame.pack(fill="x", padx=16, pady=(16, 8))
+
+        header_title = ctk.CTkLabel(
+            header_frame,
+            text="⚡ HACKERBOARD LIBRARY INSTALLER",
+            font=ctk.CTkFont(size=22, weight="bold"),
+            text_color="#89B4FA"
+        )
+        header_title.pack(anchor="w", padx=20, pady=(12, 2))
+
+        header_sub = ctk.CTkLabel(
+            header_frame,
+            text="Naviworks-LabCOR 드론 프로토콜 파서 & 공격/방어 라이브러리 자동 설치기",
+            font=ctk.CTkFont(size=13),
+            text_color="#A6ADC8"
+        )
+        header_sub.pack(anchor="w", padx=20, pady=(0, 12))
+
+        self.status_badge = ctk.CTkLabel(
+            header_frame,
+            text=" 🟢 준비 완료 ",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            fg_color="#313244",
+            text_color="#A6E3A1",
+            corner_radius=8
+        )
+        self.status_badge.place(relx=0.96, rely=0.5, anchor="e")
+
+        # 2. Main Content Frame (Tabs & Settings)
+        content_frame = ctk.CTkFrame(self, corner_radius=12, fg_color="#181825")
+        content_frame.pack(fill="both", expand=True, padx=16, pady=8)
+
+        # Tabview for Categories (RF, IR, Naviworks-LabCOR)
+        self.tabview = ctk.CTkTabview(content_frame, corner_radius=10, fg_color="#1E1E2E")
+        self.tabview.pack(fill="x", padx=16, pady=12)
+
+        tab_rf = self.tabview.add("📡 RF (무선주파수)")
+        tab_ir = self.tabview.add("🚨 IR (적외선)")
+        tab_integrated = self.tabview.add("📦 Naviworks-LabCOR (통합)")
+
+        # Populate RF Tab
+        self._create_scenario_selectors(tab_rf, "RF")
+        # Populate IR Tab
+        self._create_scenario_selectors(tab_ir, "IR")
+        # Populate Integrated Tab
+        self._create_scenario_selectors(tab_integrated, "NAVIWORKS_INTEGRATED")
+
+        # Handle tab change
+        self.tabview._segmented_button.configure(command=self._on_tab_change)
+
+        # 3. Path & Environment Settings Frame
+        path_frame = ctk.CTkFrame(content_frame, corner_radius=10, fg_color="#1E1E2E")
+        path_frame.pack(fill="x", padx=16, pady=(0, 12))
+
+        path_label = ctk.CTkLabel(
+            path_frame,
+            text="📂 설치 경로 설정 (Target Installation Path):",
+            font=ctk.CTkFont(size=14, weight="bold"),
+            text_color="#CDD6F4"
+        )
+        path_label.pack(anchor="w", padx=16, pady=(10, 4))
+
+        path_entry_box = ctk.CTkFrame(path_frame, fg_color="transparent")
+        path_entry_box.pack(fill="x", padx=16, pady=(0, 8))
+
+        self.path_entry = ctk.CTkEntry(
+            path_entry_box,
+            textvariable=self.target_path_var,
+            font=ctk.CTkFont(size=13),
+            fg_color="#313244",
+            border_color="#45475A"
+        )
+        self.path_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+
+        browse_btn = ctk.CTkButton(
+            path_entry_box,
+            text="📁 경로 변경...",
+            width=110,
+            command=self._browse_path,
+            fg_color="#45475A",
+            hover_color="#585B70"
+        )
+        browse_btn.pack(side="right")
+
+        env_chk = ctk.CTkCheckBox(
+            path_frame,
+            text="⚙️ 윈도우 시스템/사용자 환경 변수(HACKERBOARD_HOME & PATH) 자동 등록",
+            variable=self.auto_env_var,
+            font=ctk.CTkFont(size=12),
+            text_color="#BAC2DE",
+            checkbox_color="#89B4FA"
+        )
+        env_chk.pack(anchor="w", padx=16, pady=(0, 12))
+
+        # 4. Action & Progress Section
+        action_frame = ctk.CTkFrame(self, corner_radius=12, fg_color="#1E1E2E")
+        action_frame.pack(fill="x", padx=16, pady=4)
+
+        self.install_btn = ctk.CTkButton(
+            action_frame,
+            text="🚀 선택한 시나리오 라이브러리 설치 시작",
+            font=ctk.CTkFont(size=16, weight="bold"),
+            height=46,
+            fg_color="#89B4FA",
+            text_color="#11111B",
+            hover_color="#B4BEFE",
+            command=self._start_installation
+        )
+        self.install_btn.pack(fill="x", padx=16, pady=(12, 8))
+
+        progress_box = ctk.CTkFrame(action_frame, fg_color="transparent")
+        progress_box.pack(fill="x", padx=16, pady=(0, 12))
+
+        self.progress_bar = ctk.CTkProgressBar(progress_box, height=12, corner_radius=6, progress_color="#A6E3A1")
+        self.progress_bar.set(0.0)
+        self.progress_bar.pack(side="left", fill="x", expand=True, padx=(0, 12))
+
+        self.progress_label = ctk.CTkLabel(
+            progress_box,
+            text="0%",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            text_color="#A6ADC8",
+            width=45
+        )
+        self.progress_label.pack(side="right")
+
+        # 5. Console Log Terminal
+        console_frame = ctk.CTkFrame(self, corner_radius=12, fg_color="#11111B")
+        console_frame.pack(fill="both", expand=True, padx=16, pady=(4, 16))
+
+        console_title = ctk.CTkLabel(
+            console_frame,
+            text="💻 실시간 설치 및 중복 제외 로그 (Console Log Output)",
+            font=ctk.CTkFont(size=13, weight="bold"),
+            text_color="#89B4FA"
+        )
+        console_title.pack(anchor="w", padx=16, pady=(8, 4))
+
+        self.log_textbox = ctk.CTkTextbox(
+            console_frame,
+            font=ctk.CTkFont(family="Consolas", size=12),
+            fg_color="#1E1E2E",
+            text_color="#CDD6F4",
+            wrap="word",
+            corner_radius=8
+        )
+        self.log_textbox.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
+        self._append_log("INFO", "HackerBoard 설치기가 준비되었습니다. 카테고리 및 시나리오를 선택 후 설치를 진행하세요.")
+
+    def _create_scenario_selectors(self, parent_tab, category_key):
+        container = ctk.CTkFrame(parent_tab, fg_color="transparent")
+        container.pack(fill="x", padx=10, pady=10)
+
+        label = ctk.CTkLabel(
+            container,
+            text="⚙️ 시나리오 선택 (Scenario Suite Selection):",
+            font=ctk.CTkFont(size=13, weight="bold"),
+            text_color="#89B4FA"
+        )
+        label.pack(anchor="w", pady=(0, 8))
+
+        # Radio option 1: Attack
+        rb_attack = ctk.CTkRadioButton(
+            container,
+            text=f"⚔️ 공격 시나리오 세트 ({category_key} Attack Suite) - 신호/프로토콜 교란 및 스푸핑 모듈",
+            value="ATTACK",
+            variable=self.selected_scenario,
+            font=ctk.CTkFont(size=13),
+            text_color="#F38BA8"
+        )
+        rb_attack.pack(anchor="w", pady=4, padx=8)
+
+        # Radio option 2: Defense
+        rb_defense = ctk.CTkRadioButton(
+            container,
+            text=f"🛡️ 방어 시나리오 세트 ({category_key} Defense Suite) - 수신 검증 & 암호화 파서 방어 모듈",
+            value="DEFENSE",
+            variable=self.selected_scenario,
+            font=ctk.CTkFont(size=13),
+            text_color="#A6E3A1"
+        )
+        rb_defense.pack(anchor="w", pady=4, padx=8)
+
+        # Radio option 3: Full
+        rb_full = ctk.CTkRadioButton(
+            container,
+            text=f"📦 전체 통합 패키지 ({category_key} Full Suite) - 공격 및 방어 라이브러리 모듈 전체",
+            value="FULL",
+            variable=self.selected_scenario,
+            font=ctk.CTkFont(size=13),
+            text_color="#FAB387"
+        )
+        rb_full.pack(anchor="w", pady=4, padx=8)
+
+    def _on_tab_change(self, tab_name):
+        if "RF" in tab_name:
+            self.selected_category.set("RF")
+        elif "IR" in tab_name:
+            self.selected_category.set("IR")
+        else:
+            self.selected_category.set("NAVIWORKS_INTEGRATED")
+
+    def _browse_path(self):
+        chosen = filedialog.askdirectory(initialdir=self.target_path_var.get())
+        if chosen:
+            self.target_path_var.set(chosen)
+
+    def _append_log(self, level, message):
+        timestamp = time.strftime("%H:%M:%S")
+        prefix = f"[{timestamp}] [{level}] "
+        full_line = f"{prefix}{message}\n"
+
+        self.log_textbox.configure(state="normal")
+        self.log_textbox.insert("end", full_line)
+        self.log_textbox.see("end")
+        self.log_textbox.configure(state="disabled")
+
+    def _update_progress_ui(self, ratio, message):
+        self.progress_bar.set(ratio)
+        self.progress_label.configure(text=f"{int(ratio * 100)}%")
+        self._append_log("PROGRESS", message)
+
+    def _start_installation(self):
+        if self.is_installing:
+            return
+
+        target_dir = self.target_path_var.get().strip()
+        if not target_dir:
+            messagebox.showwarning("경고", "설치 경로를 입력해주세요.")
+            return
+
+        self.is_installing = True
+        self.install_btn.configure(state="disabled", text="⏳ 설치 진행 중...")
+        self.status_badge.configure(text=" ⚡ 설치 중... ", text_color="#FAB387")
+        self.progress_bar.set(0.0)
+        self.progress_label.configure(text="0%")
+
+        category = self.selected_category.get()
+        scenario = self.selected_scenario.get()
+        set_env = self.auto_env_var.get()
+
+        # Run in background thread
+        threading.Thread(
+            target=self._run_installer_thread,
+            args=(target_dir, category, scenario, set_env),
+            daemon=True
+        ).start()
+
+    def _run_installer_thread(self, target_dir, category, scenario, set_env):
+        engine = HackerBoardInstallerEngine(
+            target_dir=target_dir,
+            category=category,
+            scenario=scenario,
+            set_env=set_env
+        )
+
+        def progress_cb(ratio, msg):
+            self.after(0, self._update_progress_ui, ratio, msg)
+
+        def log_cb(level, msg):
+            self.after(0, self._append_log, level, msg)
+
+        try:
+            res = engine.run_installation(progress_callback=progress_cb, log_callback=log_cb)
+            self.after(0, self._on_install_complete, True, res)
+        except Exception as e:
+            self.after(0, self._on_install_complete, False, str(e))
+
+    def _on_install_complete(self, success, result):
+        self.is_installing = False
+        self.install_btn.configure(state="normal", text="🚀 선택한 시na리오 라이브러리 설치 시작")
+
+        if success:
+            self.status_badge.configure(text=" ✅ 설치 완료 ", text_color="#A6E3A1")
+            messagebox.showinfo(
+                "설치 완료",
+                f"해커보드 라이브러리 설치가 성공적으로 완료되었습니다!\n\n"
+                f"・ 설치 경로: {result['target_dir']}\n"
+                f"・ 신규 설치: {result['installed_count']}개 파일\n"
+                f"・ 중복 제외(Skip): {result['skipped_count']}개 파일"
+            )
+        else:
+            self.status_badge.configure(text=" ❌ 오류 발생 ", text_color="#F38BA8")
+            messagebox.showerror("설치 실패", f"설치 중 오류가 발생했습니다:\n{result}")
+
+def main():
+    app = HackerBoardInstallerApp()
+    app.mainloop()
+
+if __name__ == "__main__":
+    main()
