@@ -137,7 +137,8 @@ class HackerBoardInstallerApp(ctk.CTk):
             variable=self.auto_env_var,
             font=ctk.CTkFont(size=12),
             text_color="#BAC2DE",
-            checkbox_color="#89B4FA"
+            fg_color="#89B4FA",
+            hover_color="#B4BEFE"
         )
         env_chk.pack(anchor="w", padx=16, pady=(0, 12))
 
