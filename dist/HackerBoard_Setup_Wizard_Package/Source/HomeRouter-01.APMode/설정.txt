@@ -1,0 +1,8 @@
+AI Thinker ESP32-CAM
+
+CPU Frequency: "240MHz (WIFI/BT)"
+Core Debug Level : "None"
+Erase All Flash Befoe Sketch Upload: "Disabled"
+Flash Frequency: "80MHz"
+Flash Mode: "QIO"
+Partition Scheme: "Huqe APP (3MB No OTA/1MB SPIFFS)"
