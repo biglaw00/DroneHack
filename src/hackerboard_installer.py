@@ -2,7 +2,7 @@
 HackerBoard Arduino IDE Library Installer GUI App
 Modern Dark Theme Desktop Application built with CustomTkinter
 Chronologically ordered according to the Professor's 14-Week Curriculum PDFs.
-Auto-detects active Arduino IDE libraries path (including OneDrive/문서/Arduino/libraries)
+Supports independent Attack / Defense / Full Scenario installation interfaces for each week.
 """
 import os
 import sys
@@ -33,7 +33,7 @@ class HackerBoardInstallerApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("HackerBoard Professor Source Installer v2.5 - 14주차 커리큘럼")
+        self.title("HackerBoard Professor Source Installer v3.0 - 14주차 공격/방어 개별 설치기")
         self.geometry("980 x 820")
         self.minsize(920, 740)
 
@@ -55,7 +55,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         header_title = ctk.CTkLabel(
             header_frame,
-            text="⚡ HACKERBOARD 14주차 커리큘럼 원본 소스 설치기",
+            text="⚡ HACKERBOARD 14주차 공격/방어 원본 소스 설치기",
             font=ctk.CTkFont(size=22, weight="bold"),
             text_color="#89B4FA"
         )
@@ -63,7 +63,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         header_sub = ctk.CTkLabel(
             header_frame,
-            text="교수님의 1~14주차 실전사물인터넷보안실무 주차별 원본 소스코드 & 아두이노 IDE 자동 연동기",
+            text="교수님의 1~14주차 주차별 실무 소스코드 (기초 LED/Buzzer/LCD 및 IR, RF, RFID, BLE, 키로거, ModBus/CAN 공격/방어 개별 설치)",
             font=ctk.CTkFont(size=13),
             text_color="#A6ADC8"
         )
@@ -71,7 +71,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         self.status_badge = ctk.CTkLabel(
             header_frame,
-            text=" 🟢 14주차 연동 완료 ",
+            text=" 🟢 14주차 공격/방어 지원 ",
             font=ctk.CTkFont(size=12, weight="bold"),
             fg_color="#313244",
             text_color="#A6E3A1",
@@ -98,16 +98,16 @@ class HackerBoardInstallerApp(ctk.CTk):
         tab_can = self.tabview.add("🚗 13~14주차 (CAN/ModBus)")
         tab_integrated = self.tabview.add("📦 전체통합 (Naviworks)")
 
-        # Populate Category Tabs in Chronological Order
-        self._create_scenario_selectors(tab_basic, "BASIC_IOT", "1~2주차: 사물인터넷 개요 & 기초 실습 (LED, RGB, Buzzer, LCD)")
-        self._create_scenario_selectors(tab_ir, "IR", "5주차: 적외선(IR) 해킹 및 보안 실습 (Remote_IR_EX_ATT/DEF)")
-        self._create_scenario_selectors(tab_uart, "UART", "6주차: UART 시리얼 해킹 실습 (03.avrdude & Serial_LED_control)")
-        self._create_scenario_selectors(tab_rf, "RF", "7주차: RF 무선주파수 해킹 실습 (RF_TX, RF_RX, VirtualWire)")
-        self._create_scenario_selectors(tab_rfid, "RFID", "8주차: RFID/NFC 스마트키 해킹 실습 (RFID_WRITE_ATT, RFID_READ_DEF, MFRC522)")
-        self._create_scenario_selectors(tab_ble, "BLE", "10주차: BLE 블루투스 해킹 실습 (BLE_SENSOR_AT, send, receive)")
-        self._create_scenario_selectors(tab_ap, "AP_ROUTER", "11주차: Home Router AP 공유기 해킹 실습 (Home_Router, APMode)")
-        self._create_scenario_selectors(tab_keylogger, "KEYLOGGER", "12주차: 하드웨어 USB Keylogger 키로거 해킹 실습 (HW_Keylogger_EX)")
-        self._create_scenario_selectors(tab_can, "MODBUS_CAN", "13~14주차: ModBus & CAN 버스 차량/드론 해킹 실습 (ModBus_Hack_EX, CAN_Hack_EX)")
+        # Populate Category Tabs with Descriptions
+        self._create_scenario_selectors(tab_basic, "BASIC_IOT", "1~2주차: 사물인터넷 개요 & 기초 실습 (LED_SENSOR, STOP_LIGHT_LED, RGB_LED, BUZZER, LCD 소스 포함)")
+        self._create_scenario_selectors(tab_ir, "IR", "5주차: 적외선(IR) 해킹 및 보안 (Remote_IR_EX_ATT 공격 vs Remote_IR_EX_DEF 방어)")
+        self._create_scenario_selectors(tab_uart, "UART", "6주차: UART 시리얼 해킹 (03.avrdude 펌웨어 인젝션 공격 vs Serial_LED_control 방어)")
+        self._create_scenario_selectors(tab_rf, "RF", "7주차: RF 무선주파수 해킹 (RF_TX 스푸핑 공격 vs RF_RX/VirtualWire 수신 방어)")
+        self._create_scenario_selectors(tab_rfid, "RFID", "8주차: RFID/NFC 스마트키 해킹 (RFID_WRITE_ATT 태그 위조 vs RFID_READ_DEF/MFRC522 검증)")
+        self._create_scenario_selectors(tab_ble, "BLE", "10주차: BLE 블루투스 해킹 (BLE_SENSOR_AT 탈취 공격 vs BLE_SENSOR_receive 수신 방어)")
+        self._create_scenario_selectors(tab_ap, "AP_ROUTER", "11주차: Home Router AP 공유기 해킹 (Home_Router 공격 vs APMode 방어)")
+        self._create_scenario_selectors(tab_keylogger, "KEYLOGGER", "12주차: 하드웨어 USB Keylogger (HW_Keylogger_ATT 인젝션 vs HW_Keylogger_DEF 필터링)")
+        self._create_scenario_selectors(tab_can, "MODBUS_CAN", "13~14주차: ModBus & CAN 버스 차량/드론 해킹 (ModBus_Hack_EX 공격 vs CAN_Hack_EX 방어)")
         self._create_scenario_selectors(tab_integrated, "NAVIWORKS_INTEGRATED", "교수님 1~14주차 전체 원본 소스코드 일괄 아두이노 IDE 연동")
 
         # Handle tab change
@@ -127,7 +127,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         path_hint = ctk.CTkLabel(
             path_frame,
-            text="💡 자동 감지됨: 해당 경로에 교수님 주차별 소스가 설치되며, 아두이노 IDE가 바로 인식합니다.",
+            text="💡 자동 감지됨: 선택한 시나리오(공격/방어) 소스만 해당 경로에 깔끔하게 설치됩니다.",
             font=ctk.CTkFont(size=11),
             text_color="#A6E3A1"
         )
@@ -172,7 +172,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         self.install_btn = ctk.CTkButton(
             action_frame,
-            text="🚀 주차별 교수님 원본 소스 아두이노 IDE에 자동 설치 시작",
+            text="🚀 선택한 시나리오(공격/방어) 교수님 소스 아두이노 IDE에 자동 설치",
             font=ctk.CTkFont(size=16, weight="bold"),
             height=46,
             fg_color="#89B4FA",
@@ -220,9 +220,9 @@ class HackerBoardInstallerApp(ctk.CTk):
         )
         self.log_textbox.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
-        self._append_log("INFO", "교수님 14주차 커리큘럼 순서대로 설치기 카테고리가 정렬되었습니다.")
+        self._append_log("INFO", "공격(Attack)과 방어(Defense)를 선택하여 독립 설치할 수 있는 인터페이스가 준비되었습니다.")
         self._append_log("INFO", f"아두이노 IDE 목표 경로: {self.target_path_var.get()}")
-        self._append_log("INFO", "주차별 카테고리 및 시나리오를 선택 후 설치 버튼을 누르세요.")
+        self._append_log("INFO", "주차별 카테고리 및 시나리오(공격/방어)를 선택 후 설치 버튼을 누르세요.")
 
     def _create_scenario_selectors(self, parent_tab, category_key, description):
         container = ctk.CTkFrame(parent_tab, fg_color="transparent")
@@ -238,7 +238,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         label = ctk.CTkLabel(
             container,
-            text="⚙️ 시나리오 선택 (Scenario Suite Selection):",
+            text="⚙️ 시나리오 선택 (Scenario Selection - 공격 / 방어 개별 선택):",
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color="#89B4FA"
         )
@@ -246,7 +246,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         rb_attack = ctk.CTkRadioButton(
             container,
-            text=f"⚔️ 공격 시나리오 세트 ({category_key} Attack) - 공격용 원본 소스 및 공격 패키지",
+            text=f"⚔️ 공격 시나리오 전용 ({category_key} Attack Only) - 해당 주차의 공격용 원본 소스만 설치",
             value="ATTACK",
             variable=self.selected_scenario,
             font=ctk.CTkFont(size=13),
@@ -256,7 +256,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         rb_defense = ctk.CTkRadioButton(
             container,
-            text=f"🛡️ 방어 시나리오 세트 ({category_key} Defense) - 방어용 원본 소스 및 라이브러리 검증 모듈",
+            text=f"🛡️ 방어 시나리오 전용 ({category_key} Defense Only) - 해당 주차의 방어용 원본 소스 및 검증 라이브러리만 설치",
             value="DEFENSE",
             variable=self.selected_scenario,
             font=ctk.CTkFont(size=13),
@@ -266,7 +266,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         rb_full = ctk.CTkRadioButton(
             container,
-            text=f"📦 전체 통합 패키지 ({category_key} Full) - 해당 주차의 모든 원본 소스 모듈 일체",
+            text=f"📦 전체 통합 패키지 ({category_key} Full Suite) - 해당 주차의 공격 및 방어 원본 소스 전체 설치",
             value="FULL",
             variable=self.selected_scenario,
             font=ctk.CTkFont(size=13),
@@ -326,7 +326,7 @@ class HackerBoardInstallerApp(ctk.CTk):
             return
 
         self.is_installing = True
-        self.install_btn.configure(state="disabled", text="⏳ 주차별 소스 설치 진행 중...")
+        self.install_btn.configure(state="disabled", text="⏳ 선택한 시나리오 소스 설치 진행 중...")
         self.status_badge.configure(text=" ⚡ 소스 배치 중... ", text_color="#FAB387")
         self.progress_bar.set(0.0)
         self.progress_label.configure(text="0%")
@@ -363,17 +363,19 @@ class HackerBoardInstallerApp(ctk.CTk):
 
     def _on_install_complete(self, success, result):
         self.is_installing = False
-        self.install_btn.configure(state="normal", text="🚀 주차별 교수님 원본 소스 아두이노 IDE에 자동 설치 시작")
+        self.install_btn.configure(state="normal", text="🚀 선택한 시나리오(공격/방어) 교수님 소스 아두이노 IDE에 자동 설치")
+
+        scenario_name = "공격(Attack)" if self.selected_scenario.get() == "ATTACK" else ("방어(Defense)" if self.selected_scenario.get() == "DEFENSE" else "전체(Full)")
 
         if success:
             self.status_badge.configure(text=" ✅ 원본 소스 설치 완료 ", text_color="#A6E3A1")
             messagebox.showinfo(
                 "설치 완료",
-                f"교수님의 14주차 실전사물인터넷보안실무 주차별 소스가 아두이노 IDE 경로에 성공적으로 배치되었습니다!\n\n"
+                f"교수님의 [{scenario_name}] 소스가 아두이노 IDE 경로에 성공적으로 배치되었습니다!\n\n"
                 f"・ 설치 경로: {result['target_dir']}\n"
                 f"・ 신규 설치: {result['installed_count']}개 파일\n"
-                f"・ 중복 제외(Skip): {result['skipped_count']}개 파일\n\n"
-                f"💡 아두이노 IDE를 열면 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에서 즉시 주차별 소스를 사용하실 수 있습니다."
+                f"・ 중복/시나리오 제외(Skip): {result['skipped_count']}개 파일\n\n"
+                f"💡 아두이노 IDE를 열면 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에서 해당 [{scenario_name}] 소스를 즉시 사용하실 수 있습니다."
             )
         else:
             self.status_badge.configure(text=" ❌ 오류 발생 ", text_color="#F38BA8")

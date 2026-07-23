@@ -1,7 +1,7 @@
 """
 HackerBoard Real Professor Source Downloader & Installer Engine
 Chronologically ordered according to the Professor's 14-Week Curriculum PDFs.
-Extracts and installs the Professor's REAL source code and Arduino libraries directly to the active Arduino IDE libraries directory.
+Supports strict filtering for Attack / Defense / Full scenarios for every week.
 """
 import os
 import sys
@@ -30,14 +30,12 @@ def detect_arduino_libraries_path() -> str:
         if os.path.exists(path):
             return path
             
-    # Check if OneDrive/문서 exists
     onedrive_docs = os.path.join(user_home, "OneDrive", "문서")
     if os.path.exists(onedrive_docs):
         target = os.path.join(onedrive_docs, "Arduino", "libraries")
         os.makedirs(target, exist_ok=True)
         return target
 
-    # Fallback to Documents/Arduino/libraries
     docs_target = os.path.join(user_home, "Documents", "Arduino", "libraries")
     os.makedirs(docs_target, exist_ok=True)
     return docs_target
@@ -55,8 +53,7 @@ class HackerBoardInstallerEngine:
     def __init__(self, target_dir: str, category: str, scenario: str, set_env: bool = True):
         self.target_dir = os.path.abspath(target_dir)
         self.category = category  
-        # Categories ordered by 14-Week Curriculum:
-        # "BASIC_IOT", "IR", "UART", "RF", "RFID", "BLE", "AP_ROUTER", "KEYLOGGER", "MODBUS_CAN", "NAVIWORKS_INTEGRATED"
+        # Categories: "BASIC_IOT", "IR", "UART", "RF", "RFID", "BLE", "AP_ROUTER", "KEYLOGGER", "MODBUS_CAN", "NAVIWORKS_INTEGRATED"
         self.scenario = scenario  # "ATTACK", "DEFENSE", "FULL"
         self.set_env = set_env
         
@@ -68,9 +65,10 @@ class HackerBoardInstallerEngine:
             if progress_callback:
                 progress_callback(ratio, msg)
                 
-        log("INFO", f"=== 교수님 해커보드 커리큘럼(1~14주차) 원본 아두이노 소스 설치 시작 ===")
+        scenario_title = "공격 모듈" if self.scenario == "ATTACK" else ("방어 모듈" if self.scenario == "DEFENSE" else "전체 모듈")
+        log("INFO", f"=== 교수님 14주차 실무 소스 설치 시작 ({scenario_title}) ===")
         log("INFO", f"아두이노 IDE 설치 경로: {self.target_dir}")
-        log("INFO", f"선택 주차/카테고리: {self.category} | 시나리오: {self.scenario}")
+        log("INFO", f"선택 주차/카테고리: {self.category} | 선택 시나리오: {scenario_title}")
         
         update_progress(0.1, "설치 디렉토리 확인 및 준비 중...")
         os.makedirs(self.target_dir, exist_ok=True)
@@ -81,17 +79,17 @@ class HackerBoardInstallerEngine:
         # Determine target folders inside PROF_SOURCE_ROOT to process
         target_subfolders = self._get_target_source_folders(self.category, self.scenario)
         
-        update_progress(0.25, "교수님 주차별 원본 소스코드 스캔 중...")
-        log("INFO", f"스캔 대상 교수님 커리큘럼 폴더: {len(target_subfolders)}개 항목")
+        update_progress(0.25, f"교수님 소스코드 ({scenario_title}) 스캔 중...")
+        log("INFO", f"스캔 대상 모듈 항목: {len(target_subfolders)}개 폴더/파일 세트")
         
         total_folders = len(target_subfolders)
         for idx, subfolder_rel in enumerate(target_subfolders, start=1):
             source_folder_path = os.path.join(PROF_SOURCE_ROOT, subfolder_rel)
             if not os.path.exists(source_folder_path):
-                log("INFO", f"소스 경로 백그라운드 탐색 중: {subfolder_rel}")
+                log("INFO", f"소스 경로 스캔: {subfolder_rel}")
                 continue
 
-            log("INFO", f"📦 주차별 교수님 소스 모듈 처리: {subfolder_rel}")
+            log("INFO", f"📦 [{scenario_title}] 모듈 처리: {subfolder_rel}")
 
             for root, dirs, files in os.walk(source_folder_path):
                 rel_from_sub = os.path.relpath(root, source_folder_path)
@@ -108,16 +106,33 @@ class HackerBoardInstallerEngine:
                     src_file_path = os.path.join(root, f)
                     dest_file_path = os.path.join(dest_dir, f)
 
-                    # ZIP Archive: Extract directly as an Arduino library
+                    # Filter files inside zip archives if scenario is ATTACK or DEFENSE
                     if f.endswith('.zip'):
                         lib_name_from_zip = os.path.splitext(f)[0]
+                        
+                        # Apply scenario filter to ZIP files if applicable
+                        if self.scenario == "ATTACK" and "DEF" in f.upper():
+                            log("SKIP", f"{f} (방어용 ZIP 파일 - 공격 전용 선택으로 제외)")
+                            skipped_count += 1
+                            continue
+                        elif self.scenario == "DEFENSE" and "ATT" in f.upper():
+                            log("SKIP", f"{f} (공격용 ZIP 파일 - 방어 전용 선택으로 제외)")
+                            skipped_count += 1
+                            continue
+
                         extract_target_dir = os.path.join(self.target_dir, lib_name_from_zip)
                         os.makedirs(extract_target_dir, exist_ok=True)
                         try:
                             with zipfile.ZipFile(src_file_path, 'r') as z:
-                                # Smart unzip with duplicate check
                                 extracted_files_num = 0
                                 for zitem in z.namelist():
+                                    # Filter inside zip
+                                    zitem_upper = zitem.upper()
+                                    if self.scenario == "ATTACK" and ("DEF" in zitem_upper or "RECEIVE" in zitem_upper or "READ" in zitem_upper):
+                                        continue
+                                    if self.scenario == "DEFENSE" and ("ATT" in zitem_upper or "SEND" in zitem_upper or "WRITE" in zitem_upper):
+                                        continue
+
                                     zdest = os.path.join(extract_target_dir, zitem)
                                     if not os.path.exists(zdest):
                                         z.extract(zitem, extract_target_dir)
@@ -127,13 +142,23 @@ class HackerBoardInstallerEngine:
                                         
                                 if extracted_files_num > 0:
                                     installed_count += extracted_files_num
-                                    log("SUCCESS", f"{lib_name_from_zip} (주차별 압축해제 라이브러리 배치 - {extracted_files_num}개 파일)")
+                                    log("SUCCESS", f"{lib_name_from_zip} ({scenario_title} 라이브러리 압축해제 - {extracted_files_num}개 파일)")
                                 else:
-                                    log("SKIP", f"{lib_name_from_zip} (이미 설치된 라이브러리 - 중복 제외)")
+                                    log("SKIP", f"{lib_name_from_zip} (이미 설치된 동일 라이브러리 - 중복 제외)")
                         except Exception as ez:
                             log("ERROR", f"{f} 압축 해제 실패: {ez}")
                     else:
-                        # Standard file copy (ino, cpp, h, txt)
+                        # Standard file copy with ATTACK / DEFENSE filtering
+                        f_upper = f.upper()
+                        if self.scenario == "ATTACK" and ("DEF" in f_upper or "RECEIVE" in f_upper or "READ" in f_upper):
+                            log("SKIP", f"{f} (방어 소스 - 공격 전용 선택으로 제외)")
+                            skipped_count += 1
+                            continue
+                        if self.scenario == "DEFENSE" and ("ATT" in f_upper or "SEND" in f_upper or "WRITE" in f_upper):
+                            log("SKIP", f"{f} (공격 소스 - 방어 전용 선택으로 제외)")
+                            skipped_count += 1
+                            continue
+
                         if os.path.exists(dest_file_path):
                             existing_size = os.path.getsize(dest_file_path)
                             new_size = os.path.getsize(src_file_path)
@@ -147,7 +172,7 @@ class HackerBoardInstallerEngine:
                         try:
                             shutil.copy2(src_file_path, dest_file_path)
                             installed_count += 1
-                            log("SUCCESS", f"{os.path.basename(subfolder_rel)}/{f} [주차별 소스 배치 완료]")
+                            log("SUCCESS", f"{os.path.basename(subfolder_rel)}/{f} [{scenario_title} 소스 설치 완료]")
                         except Exception as ec:
                             log("ERROR", f"{f} 설치 실패: {ec}")
 
@@ -168,10 +193,10 @@ class HackerBoardInstallerEngine:
             if env_res["path_set"]:
                 log("SUCCESS", f"시스템 PATH 에 '{self.target_dir}' 등록 완료!")
                 
-        update_progress(1.0, "주차별 교수님 소스 설치 완료!")
+        update_progress(1.0, "주차별 소스 설치 완료!")
         log("INFO", f"==========================================")
-        log("SUCCESS", f"🎉 교수님 주차별 원본 소스 아두이노 IDE 설치 완료! (신규 배치: {installed_count}개, 중복 제외: {skipped_count}개)")
-        log("INFO", f"💡 이제 아두이노 IDE를 열면 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에 주차별로 즉시 나타납니다.")
+        log("SUCCESS", f"🎉 교수님 소스 ({scenario_title}) 아두이노 IDE 설치 완료! (신규 배치: {installed_count}개, 중복/시나리오 제외: {skipped_count}개)")
+        log("INFO", f"💡 이제 아두이노 IDE를 열면 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에 즉시 나타납니다.")
         log("INFO", f"==========================================")
         
         return {
@@ -183,54 +208,77 @@ class HackerBoardInstallerEngine:
         
     def _get_target_source_folders(self, category: str, scenario: str) -> list:
         """
-        Maps 14-week curriculum category and scenario to professor's actual source folders in Source/.
+        Maps 14-week curriculum category and scenario (ATTACK / DEFENSE / FULL) to professor's actual source folders.
         """
         folders = []
         
-        # 1~2주차: Basic IoT
+        # 1~2주차: Basic IoT (기초실습: LED, RGB, Buzzer, LCD) - 공통
         if category == "BASIC_IOT" or category == "NAVIWORKS_INTEGRATED":
             folders.append(r"Basic-01.LED")
             folders.append(r"Basic-02.RGB_LED")
             folders.append(r"Basic-03.BUZZER")
             folders.append(r"Basic-04.LCD")
 
-        # 5주차: IR 적외선 해킹 (Week.05_적외선(IR)_해킹_실습_v1.0.pdf)
+        # 5주차: IR 적외선 해킹
         if category == "IR" or category == "NAVIWORKS_INTEGRATED":
-            folders.append(r"Hacking-01.IR")
+            if scenario == "ATTACK":
+                folders.append(r"Hacking-01.IR\Remote_IR_EX_ATT")
+            elif scenario == "DEFENSE":
+                folders.append(r"Hacking-01.IR\Remote_IR_EX_DEF.zip")
+            else: # FULL
+                folders.append(r"Hacking-01.IR")
 
-        # 6주차: UART 시리얼 해킹 (Week.06_UART_해킹_실습_v1.0.pdf)
+        # 6주차: UART 시리얼 해킹
         if category == "UART" or category == "NAVIWORKS_INTEGRATED":
             folders.append(r"03.avrdude")
 
-        # 7주차: RF 무선 해킹 (Week.07_RF_해킹_실습_v1.0.pdf)
+        # 7주차: RF 무선 해킹
         if category == "RF" or category == "NAVIWORKS_INTEGRATED":
-            if scenario in ["ATTACK", "FULL"]:
+            if scenario == "ATTACK":
                 folders.append(r"Hacking-03.RF\RF_TX")
-            if scenario in ["DEFENSE", "FULL"]:
+            elif scenario == "DEFENSE":
                 folders.append(r"Hacking-03.RF\RF_RX")
-            folders.append(r"Hacking-03.RF")
+                folders.append(r"Hacking-03.RF\VirtualWire.zip")
+            else: # FULL
+                folders.append(r"Hacking-03.RF")
 
-        # 8주차: RFID/NFC 해킹 (Week.08_RFID_해킹_실습_v1.0.pdf)
+        # 8주차: RFID/NFC 해킹
         if category == "RFID" or category == "NAVIWORKS_INTEGRATED":
             folders.append(r"Hacking-02.RFID")
 
-        # 10주차: BLE 블루투스 해킹 (Week.10_BLE_해킹_실습_v1.0.pdf)
+        # 10주차: BLE 블루투스 해킹
         if category == "BLE" or category == "NAVIWORKS_INTEGRATED":
-            folders.append(r"Hacking-04.BLE")
+            if scenario == "ATTACK":
+                folders.append(r"Hacking-04.BLE\BLE_SENSOR_AT")
+                folders.append(r"Hacking-04.BLE\BLE_SENSOR_send")
+            elif scenario == "DEFENSE":
+                folders.append(r"Hacking-04.BLE\BLE_SENSOR_receive")
+            else: # FULL
+                folders.append(r"Hacking-04.BLE")
 
-        # 11주차: Home Router AP 공유기 해킹 (Week.11_Home_Router_hacking_v1.0.pdf)
+        # 11주차: Home Router AP 공유기 해킹
         if category == "AP_ROUTER" or category == "NAVIWORKS_INTEGRATED":
-            folders.append(r"Hacking-06.AP")
-            folders.append(r"HomeRouter-01.APMode")
+            if scenario == "ATTACK":
+                folders.append(r"Hacking-06.AP\Home_Router")
+            elif scenario == "DEFENSE":
+                folders.append(r"HomeRouter-01.APMode")
+            else: # FULL
+                folders.append(r"Hacking-06.AP")
+                folders.append(r"HomeRouter-01.APMode")
 
-        # 12주차: HW Keylogger 하드웨어 키로거 해킹 (Week.12_HW_Keylogger_v1.0.pdf)
+        # 12주차: HW Keylogger 하드웨어 키로거 해킹
         if category == "KEYLOGGER" or category == "NAVIWORKS_INTEGRATED":
             folders.append(r"Hacking-05.HW_Leylogger")
 
-        # 13~14주차: ModBus & CAN 버스 해킹 (Week.13 Modbus / Week.14 CAN)
+        # 13~14주차: ModBus & CAN 버스 해킹
         if category == "MODBUS_CAN" or category == "NAVIWORKS_INTEGRATED":
-            folders.append(r"Hacking-07.ModBus")
-            folders.append(r"Hacking-08.CAN_Hack")
+            if scenario == "ATTACK":
+                folders.append(r"Hacking-07.ModBus")
+            elif scenario == "DEFENSE":
+                folders.append(r"Hacking-08.CAN_Hack")
+            else: # FULL
+                folders.append(r"Hacking-07.ModBus")
+                folders.append(r"Hacking-08.CAN_Hack")
 
         # Deduplicate folder list
         seen = set()
