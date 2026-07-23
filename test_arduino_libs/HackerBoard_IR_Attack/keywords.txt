@@ -1,0 +1,2 @@
+HackerBoard_IR_Attack	KEYWORD1
+emitDazzlingPulse	KEYWORD2

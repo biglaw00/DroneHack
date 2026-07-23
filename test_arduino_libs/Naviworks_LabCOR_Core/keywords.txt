@@ -1,0 +1,3 @@
+Naviworks_LabCOR_Core	KEYWORD1
+initHackerBoard	KEYWORD2
+runDiagnostics	KEYWORD2

@@ -1,6 +1,7 @@
 """
-HackerBoard Library Installer GUI App
+HackerBoard Arduino Library Installer GUI App
 Modern Dark Theme Desktop Application built with CustomTkinter
+Auto-detects active Arduino IDE libraries path (including OneDrive/문서/Arduino/libraries)
 """
 import os
 import sys
@@ -31,14 +32,17 @@ class HackerBoardInstallerApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("HackerBoard Arduino Library Installer v1.0 - Naviworks-LabCOR")
-        self.geometry("920 x 740")
-        self.minsize(860, 680)
+        self.title("HackerBoard Arduino Library Installer v1.2 - Naviworks-LabCOR")
+        self.geometry("960 x 780")
+        self.minsize(900, 700)
 
         # State Variables
+        # Auto-detect active Arduino IDE libraries path (e.g. C:\Users\monck\OneDrive\문서\Arduino\libraries)
+        default_arduino_path = downloader_engine.detect_arduino_libraries_path()
+        
         self.selected_category = tk.StringVar(value="RF")
         self.selected_scenario = tk.StringVar(value="ATTACK")
-        self.target_path_var = tk.StringVar(value=r"C:\HackerBoard")
+        self.target_path_var = tk.StringVar(value=default_arduino_path)
         self.auto_env_var = tk.BooleanVar(value=True)
         self.is_installing = False
 
@@ -51,7 +55,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         header_title = ctk.CTkLabel(
             header_frame,
-            text="⚡ HACKERBOARD ARDUINO INSTALLER",
+            text="⚡ HACKERBOARD ARDUINO IDE LIBRARY INSTALLER",
             font=ctk.CTkFont(size=22, weight="bold"),
             text_color="#89B4FA"
         )
@@ -59,7 +63,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         header_sub = ctk.CTkLabel(
             header_frame,
-            text="Naviworks-LabCOR 아두이노 라이브러리 소스코드 및 공격/방어 모듈 자동 설치기",
+            text="Naviworks-LabCOR 해커보드 아두이노 라이브러리 (RF, IR, 모터, 센서, 통신, 통합 패키지) 원클릭 설치기",
             font=ctk.CTkFont(size=13),
             text_color="#A6ADC8"
         )
@@ -79,19 +83,23 @@ class HackerBoardInstallerApp(ctk.CTk):
         content_frame = ctk.CTkFrame(self, corner_radius=12, fg_color="#181825")
         content_frame.pack(fill="both", expand=True, padx=16, pady=8)
 
-        # Tabview for Categories (RF, IR, Naviworks-LabCOR)
+        # Tabview for 6 Categories
         self.tabview = ctk.CTkTabview(content_frame, corner_radius=10, fg_color="#1E1E2E")
         self.tabview.pack(fill="x", padx=16, pady=12)
 
-        tab_rf = self.tabview.add("📡 RF (무선주파수)")
+        tab_rf = self.tabview.add("📡 RF (무선)")
         tab_ir = self.tabview.add("🚨 IR (적외선)")
+        tab_motor = self.tabview.add("⚙️ 모터 (ESC)")
+        tab_sensor = self.tabview.add("🧭 센서 (IMU)")
+        tab_comm = self.tabview.add("🔌 통신 (시리얼)")
         tab_integrated = self.tabview.add("📦 Naviworks-LabCOR (통합)")
 
-        # Populate RF Tab
+        # Populate Category Tabs
         self._create_scenario_selectors(tab_rf, "RF")
-        # Populate IR Tab
         self._create_scenario_selectors(tab_ir, "IR")
-        # Populate Integrated Tab
+        self._create_scenario_selectors(tab_motor, "MOTOR")
+        self._create_scenario_selectors(tab_sensor, "SENSOR")
+        self._create_scenario_selectors(tab_comm, "COMM")
         self._create_scenario_selectors(tab_integrated, "NAVIWORKS_INTEGRATED")
 
         # Handle tab change
@@ -103,11 +111,19 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         path_label = ctk.CTkLabel(
             path_frame,
-            text="📂 설치 경로 설정 (Target Installation Path):",
+            text="📂 아두이노 IDE 라이브러리 설치 경로 (Arduino IDE Libraries Path):",
             font=ctk.CTkFont(size=14, weight="bold"),
             text_color="#CDD6F4"
         )
-        path_label.pack(anchor="w", padx=16, pady=(10, 4))
+        path_label.pack(anchor="w", padx=16, pady=(10, 2))
+
+        path_hint = ctk.CTkLabel(
+            path_frame,
+            text="💡 자동 감지됨: 해당 경로에 설치하면 아두이노 IDE가 즉시 라이브러리 및 예제를 인지합니다.",
+            font=ctk.CTkFont(size=11),
+            text_color="#A6E3A1"
+        )
+        path_hint.pack(anchor="w", padx=16, pady=(0, 4))
 
         path_entry_box = ctk.CTkFrame(path_frame, fg_color="transparent")
         path_entry_box.pack(fill="x", padx=16, pady=(0, 8))
@@ -148,7 +164,7 @@ class HackerBoardInstallerApp(ctk.CTk):
 
         self.install_btn = ctk.CTkButton(
             action_frame,
-            text="🚀 아두이노 라이브러리 설치 시작",
+            text="🚀 아두이노 IDE 라이브러리 설치 시작",
             font=ctk.CTkFont(size=16, weight="bold"),
             height=46,
             fg_color="#89B4FA",
@@ -196,7 +212,8 @@ class HackerBoardInstallerApp(ctk.CTk):
         )
         self.log_textbox.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
-        self._append_log("INFO", "HackerBoard 설치기가 준비되었습니다. 카테고리 및 시나리오를 선택 후 설치를 진행하세요.")
+        self._append_log("INFO", f"아두이노 IDE 라이브러리 경로가 감지되었습니다: {self.target_path_var.get()}")
+        self._append_log("INFO", "카테고리 및 시나리오를 선택 후 설치 버튼을 누르세요.")
 
     def _create_scenario_selectors(self, parent_tab, category_key):
         container = ctk.CTkFrame(parent_tab, fg_color="transparent")
@@ -210,7 +227,6 @@ class HackerBoardInstallerApp(ctk.CTk):
         )
         label.pack(anchor="w", pady=(0, 8))
 
-        # Radio option 1: Attack
         rb_attack = ctk.CTkRadioButton(
             container,
             text=f"⚔️ 공격 시나리오 세트 ({category_key} Attack Suite) - 신호/프로토콜 교란 및 스푸핑 모듈",
@@ -221,7 +237,6 @@ class HackerBoardInstallerApp(ctk.CTk):
         )
         rb_attack.pack(anchor="w", pady=4, padx=8)
 
-        # Radio option 2: Defense
         rb_defense = ctk.CTkRadioButton(
             container,
             text=f"🛡️ 방어 시나리오 세트 ({category_key} Defense Suite) - 수신 검증 & 암호화 파서 방어 모듈",
@@ -232,7 +247,6 @@ class HackerBoardInstallerApp(ctk.CTk):
         )
         rb_defense.pack(anchor="w", pady=4, padx=8)
 
-        # Radio option 3: Full
         rb_full = ctk.CTkRadioButton(
             container,
             text=f"📦 전체 통합 패키지 ({category_key} Full Suite) - 공격 및 방어 라이브러리 모듈 전체",
@@ -248,6 +262,12 @@ class HackerBoardInstallerApp(ctk.CTk):
             self.selected_category.set("RF")
         elif "IR" in tab_name:
             self.selected_category.set("IR")
+        elif "모터" in tab_name:
+            self.selected_category.set("MOTOR")
+        elif "센서" in tab_name:
+            self.selected_category.set("SENSOR")
+        elif "통신" in tab_name:
+            self.selected_category.set("COMM")
         else:
             self.selected_category.set("NAVIWORKS_INTEGRATED")
 
@@ -290,7 +310,6 @@ class HackerBoardInstallerApp(ctk.CTk):
         scenario = self.selected_scenario.get()
         set_env = self.auto_env_var.get()
 
-        # Run in background thread
         threading.Thread(
             target=self._run_installer_thread,
             args=(target_dir, category, scenario, set_env),
@@ -319,16 +338,17 @@ class HackerBoardInstallerApp(ctk.CTk):
 
     def _on_install_complete(self, success, result):
         self.is_installing = False
-        self.install_btn.configure(state="normal", text="🚀 아두이노 라이브러리 설치 시작")
+        self.install_btn.configure(state="normal", text="🚀 아두이노 IDE 라이브러리 설치 시작")
 
         if success:
             self.status_badge.configure(text=" ✅ 설치 완료 ", text_color="#A6E3A1")
             messagebox.showinfo(
                 "설치 완료",
-                f"해커보드 아두이노 라이브러리 설치가 성공적으로 완료되었습니다!\n\n"
+                f"아두이노 IDE 라이브러리 설치가 성공적으로 완료되었습니다!\n\n"
                 f"・ 설치 경로: {result['target_dir']}\n"
                 f"・ 신규 설치: {result['installed_count']}개 파일\n"
-                f"・ 중복 제외(Skip): {result['skipped_count']}개 파일"
+                f"・ 중복 제외(Skip): {result['skipped_count']}개 파일\n\n"
+                f"💡 아두이노 IDE의 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에서 바로 확인하실 수 있습니다."
             )
         else:
             self.status_badge.configure(text=" ❌ 오류 발생 ", text_color="#F38BA8")
