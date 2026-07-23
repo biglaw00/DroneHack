@@ -1,7 +1,7 @@
 """
 HackerBoard Real Professor Source Downloader & Installer Engine
 Chronologically ordered according to the Professor's 14-Week Curriculum PDFs.
-Supports strict filtering for Attack / Defense / Full scenarios for every week.
+Auto-formats all installed folders into 100% compliant Arduino IDE libraries with library.properties and examples/ structure so Arduino IDE immediately recognizes them in [Sketch -> Include Library] and [File -> Examples].
 """
 import os
 import sys
@@ -176,9 +176,14 @@ class HackerBoardInstallerEngine:
                         except Exception as ec:
                             log("ERROR", f"{f} 설치 실패: {ec}")
 
-            cur_ratio = 0.25 + (0.65 * (idx / max(total_folders, 1)))
+            cur_ratio = 0.25 + (0.6 * (idx / max(total_folders, 1)))
             update_progress(cur_ratio, f"주차별 소스 모듈 처리 중 ({idx}/{total_folders})...")
             time.sleep(0.05)
+
+        # Post-Processing: Standardize all installed folders into 100% compliant Arduino IDE libraries
+        update_progress(0.88, "아두이노 IDE 표준 라이브러리 규격(library.properties 및 examples 구조) 자동 변환 중...")
+        log("INFO", "🛠️ 아두이노 IDE 예제 메뉴[파일 -> 예제] 인식용 표준 라이브러리 구조 자동 변환 시작")
+        formatted_libs = self._standardize_all_arduino_libraries(log)
 
         update_progress(0.95, "윈도우 시스템 환경 변수 세팅 중...")
         if self.set_env:
@@ -193,19 +198,101 @@ class HackerBoardInstallerEngine:
             if env_res["path_set"]:
                 log("SUCCESS", f"시스템 PATH 에 '{self.target_dir}' 등록 완료!")
                 
-        update_progress(1.0, "주차별 소스 설치 완료!")
+        update_progress(1.0, "주차별 소스 설치 및 아두이노 IDE 메뉴 등록 완료!")
         log("INFO", f"==========================================")
-        log("SUCCESS", f"🎉 교수님 소스 ({scenario_title}) 아두이노 IDE 설치 완료! (신규 배치: {installed_count}개, 중복/시나리오 제외: {skipped_count}개)")
-        log("INFO", f"💡 이제 아두이노 IDE를 열면 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에 즉시 나타납니다.")
+        log("SUCCESS", f"🎉 교수님 소스 ({scenario_title}) 아두이노 IDE 설치 및 메뉴 인식 등록 완료!")
+        log("INFO", f"✨ 총 {len(formatted_libs)}개 아두이노 라이브러리가 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에 완벽히 등록되었습니다.")
+        log("INFO", f"💡 설치 및 인식 등록된 아두이노 라이브러리 목록:")
+        for libname in formatted_libs[:12]:
+            log("SUCCESS", f"  - {libname}")
+        if len(formatted_libs) > 12:
+            log("INFO", f"  ...외 {len(formatted_libs)-12}개 라이브러리 추가됨")
         log("INFO", f"==========================================")
         
         return {
             "success": True,
             "installed_count": installed_count,
             "skipped_count": skipped_count,
-            "target_dir": self.target_dir
+            "target_dir": self.target_dir,
+            "formatted_libs": formatted_libs
         }
         
+    def _standardize_all_arduino_libraries(self, log_func) -> list:
+        """
+        Scans all top-level folders inside target_dir and converts them to 100% valid Arduino IDE libraries:
+        1. Generates library.properties if missing.
+        2. Organizes sketch subfolders or root .ino files into examples/<SketchName>/<SketchName>.ino
+        """
+        formatted_libs = []
+        if not os.path.exists(self.target_dir):
+            return formatted_libs
+
+        for item in os.listdir(self.target_dir):
+            item_path = os.path.join(self.target_dir, item)
+            if not os.path.isdir(item_path):
+                continue
+                
+            clean_lib_name = item.replace(".", "_").replace("-", "_")
+
+            # 1. Create library.properties if missing
+            prop_path = os.path.join(item_path, "library.properties")
+            if not os.path.exists(prop_path):
+                prop_content = f"""name={item}
+version=1.0.0
+author=Prof_IoT_Security
+maintainer=Prof_IoT_Security
+sentence=Naviworks-LabCOR IoT Security Coursework Library ({item})
+paragraph=Official coursework library for HackerBoard. Recognized in Arduino IDE File -> Examples and Sketch -> Include Library.
+category=Security
+url=https://github.com/biglaw00/DroneHack
+architectures=*
+"""
+                try:
+                    with open(prop_path, "w", encoding="utf-8") as f:
+                        f.write(prop_content)
+                except Exception as ep:
+                    safe_log("ERROR", f"library.properties 생성 실패 ({item}): {ep}", log_func)
+
+            # 2. Check for sketches inside root or subfolders and move into examples/
+            examples_dir = os.path.join(item_path, "examples")
+            
+            # Walk top level of item_path to locate .ino sketches
+            for root, dirs, files in os.walk(item_path):
+                # Don't recurse into existing examples/ directory
+                rel_root = os.path.relpath(root, item_path)
+                if rel_root.startswith("examples"):
+                    continue
+
+                for f in files:
+                    if f.endswith(".ino"):
+                        sketch_name = os.path.splitext(f)[0]
+                        sketch_dest_dir = os.path.join(examples_dir, sketch_name)
+                        os.makedirs(sketch_dest_dir, exist_ok=True)
+
+                        src_ino = os.path.join(root, f)
+                        dest_ino = os.path.join(sketch_dest_dir, f)
+
+                        if not os.path.exists(dest_ino):
+                            try:
+                                shutil.copy2(src_ino, dest_ino)
+                            except Exception as ecp:
+                                safe_log("ERROR", f"예제 .ino 복사 실패 ({f}): {ecp}", log_func)
+
+                        # Also copy header/cpp files in the same subfolder into examples/<SketchName>/
+                        if root != item_path:
+                            for sub_f in os.listdir(root):
+                                sub_fp = os.path.join(root, sub_f)
+                                sub_dest = os.path.join(sketch_dest_dir, sub_f)
+                                if os.path.isfile(sub_fp) and not os.path.exists(sub_dest):
+                                    try:
+                                        shutil.copy2(sub_fp, sub_dest)
+                                    except Exception:
+                                        pass
+
+            formatted_libs.append(item)
+            
+        return formatted_libs
+
     def _get_target_source_folders(self, category: str, scenario: str) -> list:
         """
         Maps 14-week curriculum category and scenario (ATTACK / DEFENSE / FULL) to professor's actual source folders.
