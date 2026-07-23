@@ -1,7 +1,8 @@
 """
 HackerBoard Real Professor Source Downloader & Installer Engine
 Chronologically ordered according to the Professor's 14-Week Curriculum PDFs.
-Auto-formats all installed folders into 100% compliant Arduino IDE libraries with library.properties and examples/ structure so Arduino IDE immediately recognizes them in [Sketch -> Include Library] and [File -> Examples].
+Auto-formats all installed folders into 100% compliant Arduino IDE libraries with library.properties and examples/ structure.
+Auto-detects embedded source files inside PyInstaller bundle (sys._MEIPASS) for 100% offline standalone distribution.
 """
 import os
 import sys
@@ -11,8 +12,30 @@ import hashlib
 import time
 import requests
 
-PROF_SOURCE_ROOT = r"C:\Users\monck\OneDrive\바탕 화면\프로젝트\Naviworks - Lab.Cor\실전사물인터넷보안실무-20260703T015542Z-3-001\실전사물인터넷보안실무\Source"
-PROF_CLASS_DOCS = r"C:\Users\monck\OneDrive\바탕 화면\4학년 수업자료\IoT"
+# Determine Professor Source Directory
+LOCAL_PROF_SOURCE_ROOT = r"C:\Users\monck\OneDrive\바탕 화면\프로젝트\Naviworks - Lab.Cor\실전사물인터넷보안실무-20260703T015542Z-3-001\실전사물인터넷보안실무\Source"
+
+def get_professor_source_root() -> str:
+    """
+    Returns the absolute path to the professor's source directory.
+    Checks PyInstaller runtime directory (sys._MEIPASS) first for standalone .exe distribution.
+    """
+    if hasattr(sys, '_MEIPASS'):
+        embedded_source = os.path.join(sys._MEIPASS, "Source")
+        if os.path.exists(embedded_source):
+            return embedded_source
+
+    # Check local fallback path
+    if os.path.exists(LOCAL_PROF_SOURCE_ROOT):
+        return LOCAL_PROF_SOURCE_ROOT
+
+    # Check relative Source folder in executable directory
+    exe_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+    rel_source = os.path.join(exe_dir, "Source")
+    if os.path.exists(rel_source):
+        return rel_source
+
+    return LOCAL_PROF_SOURCE_ROOT
 
 def detect_arduino_libraries_path() -> str:
     """
@@ -56,6 +79,7 @@ class HackerBoardInstallerEngine:
         # Categories: "BASIC_IOT", "IR", "UART", "RF", "RFID", "BLE", "AP_ROUTER", "KEYLOGGER", "MODBUS_CAN", "NAVIWORKS_INTEGRATED"
         self.scenario = scenario  # "ATTACK", "DEFENSE", "FULL"
         self.set_env = set_env
+        self.prof_source_root = get_professor_source_root()
         
     def run_installation(self, progress_callback=None, log_callback=None):
         def log(level: str, msg: str):
@@ -67,6 +91,7 @@ class HackerBoardInstallerEngine:
                 
         scenario_title = "공격 모듈" if self.scenario == "ATTACK" else ("방어 모듈" if self.scenario == "DEFENSE" else "전체 모듈")
         log("INFO", f"=== 교수님 14주차 실무 소스 설치 시작 ({scenario_title}) ===")
+        log("INFO", f"교수님 소스 보관 경로: {self.prof_source_root}")
         log("INFO", f"아두이노 IDE 설치 경로: {self.target_dir}")
         log("INFO", f"선택 주차/카테고리: {self.category} | 선택 시나리오: {scenario_title}")
         
@@ -76,7 +101,7 @@ class HackerBoardInstallerEngine:
         installed_count = 0
         skipped_count = 0
 
-        # Determine target folders inside PROF_SOURCE_ROOT to process
+        # Determine target folders inside prof_source_root to process
         target_subfolders = self._get_target_source_folders(self.category, self.scenario)
         
         update_progress(0.25, f"교수님 소스코드 ({scenario_title}) 스캔 중...")
@@ -84,7 +109,7 @@ class HackerBoardInstallerEngine:
         
         total_folders = len(target_subfolders)
         for idx, subfolder_rel in enumerate(target_subfolders, start=1):
-            source_folder_path = os.path.join(PROF_SOURCE_ROOT, subfolder_rel)
+            source_folder_path = os.path.join(self.prof_source_root, subfolder_rel)
             if not os.path.exists(source_folder_path):
                 log("INFO", f"소스 경로 스캔: {subfolder_rel}")
                 continue

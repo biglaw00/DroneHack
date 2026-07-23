@@ -5,7 +5,7 @@ a = Analysis(
     ['C:\\01.DroneHack\\src\\hackerboard_installer.py'],
     pathex=[],
     binaries=[],
-    datas=[('C:\\Users\\monck\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\customtkinter', 'customtkinter/'), ('C:\\01.DroneHack\\src', 'src/')],
+    datas=[('C:\\Users\\monck\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\customtkinter', 'customtkinter/'), ('C:\\01.DroneHack\\src', 'src/'), ('C:\\Users\\monck\\OneDrive\\바탕 화면\\프로젝트\\Naviworks - Lab.Cor\\실전사물인터넷보안실무-20260703T015542Z-3-001\\실전사물인터넷보안실무\\Source', 'Source/')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
