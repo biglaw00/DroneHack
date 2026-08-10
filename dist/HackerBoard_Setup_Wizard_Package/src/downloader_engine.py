@@ -1,8 +1,8 @@
 """
-HackerBoard Real Professor Source Downloader & Installer Engine v6.3
+HackerBoard Real Professor Source Downloader & Installer Engine v6.4
 Chronologically ordered according to the Professor's 14-Week Curriculum PDFs.
-Installs ALL professor source files, examples, and external libraries (VirtualWire, LiquidCrystal_I2C, Remote_IR_EX_ATT, Remote_IR_EX_DEF, RFID_EXAM, HW_Keylogger_EX, CAN_Hack_EX) ALL AT ONCE in one click.
-Automatically flattens nested folders, injects missing compilation headers, and formats all folders into 100% compliant Arduino IDE standard libraries.
+Installs ALL professor source files, examples, and external libraries (VirtualWire, LiquidCrystal_I2C, Remote_IR_EX_ATT, Remote_IR_EX_DEF, RFID_EXAM, HW_Keylogger_EX, ModBus_Hack_EX, CAN_Hack_EX) ALL AT ONCE in one click.
+Automatically creates example sketches for C++ libraries (ModBus), flattens nested folders, injects compilation headers, and formats all folders into 100% compliant Arduino IDE standard libraries.
 """
 import os
 import sys
@@ -169,16 +169,20 @@ class HackerBoardInstallerEngine:
             update_progress(cur_ratio, f"주차별 소스 모듈 처리 중 ({idx}/{total_folders})...")
             time.sleep(0.04)
 
-        # Post-Processing 1: Flatten double-nested folders & structure IR/RFID/Keylogger/CAN libraries
-        update_progress(0.80, "라이브러리 이중 구조 정리 및 예제 평탄화(Flatten) 진행 중...")
+        # Post-Processing 1: Flatten double-nested folders & structure IR/RFID/Keylogger/ModBus/CAN libraries
+        update_progress(0.75, "라이브러리 이중 구조 정리 및 예제 평탄화(Flatten) 진행 중...")
         self._flatten_and_clean_libraries(log)
 
-        # Post-Processing 2: LiquidCrystal_I2C LCD 외부 라이브러리 패치 및 주입
-        update_progress(0.85, "LiquidCrystal_I2C LCD 외부 라이브러리 패치 및 연동 중...")
+        # Post-Processing 2: Generate ModBus_Hack_EX.ino sketch if missing
+        update_progress(0.82, "13주차 ModBus 예제 스케치(ModBus_Hack_EX.ino) 및 C++ 클래스 연동 중...")
+        self._ensure_modbus_library(log)
+
+        # Post-Processing 3: LiquidCrystal_I2C LCD 외부 라이브러리 패치 및 주입
+        update_progress(0.87, "LiquidCrystal_I2C LCD 외부 라이브러리 패치 및 연동 중...")
         self._ensure_liquidcrystal_i2c_library(log)
 
-        # Post-Processing 3: Standardize all installed folders into 100% compliant Arduino IDE libraries
-        update_progress(0.90, "아두이노 IDE 표준 라이브러리 규격(library.properties 및 examples 구조) 자동 변환 중...")
+        # Post-Processing 4: Standardize all installed folders into 100% compliant Arduino IDE libraries
+        update_progress(0.92, "아두이노 IDE 표준 라이브러리 규격(library.properties 및 examples 구조) 자동 변환 중...")
         log("INFO", "🛠️ 아두이노 IDE 예제 메뉴[파일 -> 예제] 인식용 표준 라이브러리 구조 자동 변환 시작")
         formatted_libs = self._standardize_all_arduino_libraries(log)
 
@@ -197,7 +201,7 @@ class HackerBoardInstallerEngine:
                 
         update_progress(1.0, "전체 소스 및 라이브러리 일괄 설치 완료!")
         log("INFO", f"==========================================")
-        log("SUCCESS", "🎉 교수님 1~14주차 전체 원본 소스 및 외부 라이브러리(LiquidCrystal_I2C, Remote_IR_EX_ATT, Remote_IR_EX_DEF 등) 아두이노 IDE 설치 완료!")
+        log("SUCCESS", "🎉 교수님 1~14주차 전체 원본 소스 및 외부 라이브러리(LiquidCrystal_I2C, Remote_IR_EX_ATT, Remote_IR_EX_DEF, ModBus_Hack_EX 등) 아두이노 IDE 설치 완료!")
         log("INFO", f"✨ 총 {len(formatted_libs)}개 아두이노 라이브러리가 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에 완벽히 등록되었습니다.")
         log("INFO", f"💡 설치 및 인식 등록된 아두이노 라이브러리 목록:")
         for libname in formatted_libs[:15]:
@@ -219,7 +223,7 @@ class HackerBoardInstallerEngine:
         Cleans up nested folders created by zip extractions:
         1. Safely flattens double-nested folders (e.g. LibName/LibName/examples -> LibName/examples).
         2. Ensures Remote_IR_EX_ATT and Remote_IR_EX_DEF exist directly in libraries/ with clean examples/.
-        3. Removes obsolete wrapper folders like Hacking-01.IR, Hacking-02.RFID, Hacking-05.HW_Leylogger.
+        3. Removes obsolete wrapper folders like Hacking-01.IR, Hacking-02.RFID, Hacking-05.HW_Leylogger, Hacking-07.ModBus.
         """
         # 1. Safely flatten double-nested folders (repeat up to 3 times for multi-nested ZIPs)
         for _ in range(3):
@@ -284,8 +288,19 @@ class HackerBoardInstallerEngine:
                 else:
                     shutil.copy2(s, d)
 
-        # 3. Clean up obsolete wrapper folders that contain duplicate unextracted zips or empty folders
-        wrapper_folders_to_remove = ["Hacking-01.IR", "Hacking-02.RFID", "Hacking-05.HW_Leylogger", "Hacking-08.CAN_Hack"]
+        # 3. Specially process Hacking-07.ModBus into ModBus_Hack_EX
+        modbus_src = os.path.join(self.prof_source_root, "Hacking-07.ModBus", "ModBus_Hack_EX")
+        modbus_dest = os.path.join(self.target_dir, "ModBus_Hack_EX")
+        if os.path.exists(modbus_src):
+            os.makedirs(modbus_dest, exist_ok=True)
+            for item in os.listdir(modbus_src):
+                s = os.path.join(modbus_src, item)
+                d = os.path.join(modbus_dest, item)
+                if os.path.isfile(s):
+                    shutil.copy2(s, d)
+
+        # 4. Clean up obsolete wrapper folders that contain duplicate unextracted zips or empty folders
+        wrapper_folders_to_remove = ["Hacking-01.IR", "Hacking-02.RFID", "Hacking-05.HW_Leylogger", "Hacking-07.ModBus", "Hacking-08.CAN_Hack"]
         for wf in wrapper_folders_to_remove:
             wf_path = os.path.join(self.target_dir, wf)
             if os.path.exists(wf_path):
@@ -294,6 +309,61 @@ class HackerBoardInstallerEngine:
                     safe_log("INFO", f"중복 래퍼 폴더 정리 완료: {wf}", log_func)
                 except Exception as er:
                     safe_log("ERROR", f"래퍼 폴더 삭제 실패 ({wf}): {er}", log_func)
+
+    def _ensure_modbus_library(self, log_func):
+        """
+        Creates ModBus_Hack_EX library folder and builds examples/ModBus_Hack_EX/ModBus_Hack_EX.ino
+        so that Arduino IDE lists ModBus under [File -> Examples -> ModBus_Hack_EX] with zero compilation errors!
+        """
+        modbus_dir = os.path.join(self.target_dir, "ModBus_Hack_EX")
+        os.makedirs(modbus_dir, exist_ok=True)
+
+        # Generate ModBus_Hack_EX.ino sketch
+        ex_dir = os.path.join(modbus_dir, "examples", "ModBus_Hack_EX")
+        os.makedirs(ex_dir, exist_ok=True)
+        
+        ino_path = os.path.join(ex_dir, "ModBus_Hack_EX.ino")
+        if not os.path.exists(ino_path):
+            with open(ino_path, "w", encoding="utf-8") as f:
+                f.write("""// ModBus_Hack_EX Example Sketch for HackerBoard 13-Week ModBus Hacking
+#include "ModBus_Hack_EX.h"
+
+ModBus_Hack_EX modbus(ONE);
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println("HackerBoard ModBus Hacking Experiment Started!");
+}
+
+void loop() {
+  modbus.func();
+  delay(1000);
+}
+""")
+            safe_log("SUCCESS", "13주차 ModBus_Hack_EX 예제 스케치(ModBus_Hack_EX.ino) 자동 생성 완료!", log_func)
+
+        # Copy ModBus_Hack_EX.h and .cpp into example folder as well
+        mb_h = os.path.join(modbus_dir, "ModBus_Hack_EX.h")
+        mb_cpp = os.path.join(modbus_dir, "ModBus_Hack_EX.cpp")
+        if os.path.exists(mb_h):
+            shutil.copy2(mb_h, os.path.join(ex_dir, "ModBus_Hack_EX.h"))
+        if os.path.exists(mb_cpp):
+            shutil.copy2(mb_cpp, os.path.join(ex_dir, "ModBus_Hack_EX.cpp"))
+
+        # Generate library.properties
+        prop_path = os.path.join(modbus_dir, "library.properties")
+        if not os.path.exists(prop_path):
+            with open(prop_path, "w", encoding="utf-8") as f:
+                f.write("""name=ModBus_Hack_EX
+version=1.0.0
+author=Prof_IoT_Security
+maintainer=Prof_IoT_Security
+sentence=ModBus Communication Hacking Library for HackerBoard Coursework
+paragraph=Official ModBus coursework library for 13-Week ModBus Hacking. Recognized in Arduino IDE File -> Examples and Sketch -> Include Library.
+category=Security
+url=https://github.com/biglaw00/DroneHack
+architectures=*
+""")
 
     def _ensure_liquidcrystal_i2c_library(self, log_func):
         """
