@@ -1,7 +1,7 @@
 """
-HackerBoard Arduino IDE Library Setup Wizard GUI App
-Standard Windows 1-Click Setup Wizard UI built with CustomTkinter
-Steps: Welcome -> Select Target Path -> Install Progress -> Finish
+HackerBoard Arduino IDE Library Setup Wizard GUI App v6.0
+Ultra-Intuitive Modern Dark Theme Setup Wizard for 1-Click Integrated Installation
+Auto-detects active Arduino IDE libraries path and formats all libraries into 100% compliant Arduino IDE standard libraries.
 """
 import os
 import sys
@@ -33,12 +33,12 @@ class HackerBoardSetupWizardApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("해커보드 실전사물인터넷보안실무 라이브러리 일괄 설치 마법사 v5.0")
-        self.geometry("860 x 620")
-        self.minsize(800, 560)
+        self.title("해커보드 1~14주차 원본 소스 원클릭 통합 설치기")
+        self.geometry("900 x 660")
+        self.minsize(840, 600)
 
-        # Wizard State Variables: 1: Welcome, 2: Select Path, 3: Installing, 4: Finish
-        self.current_step = 1  
+        # Wizard State Variables
+        self.current_step = 1  # 1: Overview & Path, 2: Installing, 3: Finish
         default_arduino_path = downloader_engine.detect_arduino_libraries_path()
 
         self.target_path_var = tk.StringVar(value=default_arduino_path)
@@ -52,62 +52,64 @@ class HackerBoardSetupWizardApp(ctk.CTk):
 
     def _build_main_layout(self):
         # Top Header Banner
-        self.header_frame = ctk.CTkFrame(self, height=80, corner_radius=0, fg_color="#181825")
+        self.header_frame = ctk.CTkFrame(self, height=86, corner_radius=0, fg_color="#11131F")
         self.header_frame.pack(fill="x", side="top")
 
         self.header_title = ctk.CTkLabel(
             self.header_frame,
-            text="⚡ 해커보드 아두이노 라이브러리 일괄 설치 마법사",
-            font=ctk.CTkFont(size=20, weight="bold"),
+            text="⚡ HACKERBOARD 1~14주차 원클릭 통합 설치기",
+            font=ctk.CTkFont(size=21, weight="bold"),
             text_color="#89B4FA"
         )
-        self.header_title.pack(anchor="w", padx=24, pady=(16, 2))
+        self.header_title.pack(anchor="w", padx=26, pady=(16, 2))
 
         self.header_subtitle = ctk.CTkLabel(
             self.header_frame,
-            text="교수님의 1~14주차 실전사물인터넷보안실무 원본 소스 및 외부 라이브러리(VirtualWire 포함) 일괄 연동",
+            text="교수님 실전사물인터넷보안실무 원본 소스 & 외부 라이브러리(VirtualWire 등) 아두이노 IDE 일괄 연동",
             font=ctk.CTkFont(size=12),
             text_color="#A6ADC8"
         )
-        self.header_subtitle.pack(anchor="w", padx=24, pady=(0, 16))
+        self.header_subtitle.pack(anchor="w", padx=26, pady=(0, 16))
+
+        self.status_badge = ctk.CTkLabel(
+            self.header_frame,
+            text=" 🟢 통합 설치 준비 완료 ",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            fg_color="#1E1E2E",
+            text_color="#A6E3A1",
+            corner_radius=8
+        )
+        self.status_badge.place(relx=0.96, rely=0.5, anchor="e")
 
         # Bottom Navigation Button Frame
-        self.nav_frame = ctk.CTkFrame(self, height=60, corner_radius=0, fg_color="#181825")
+        self.nav_frame = ctk.CTkFrame(self, height=64, corner_radius=0, fg_color="#11131F")
         self.nav_frame.pack(fill="x", side="bottom")
 
         self.btn_cancel = ctk.CTkButton(
             self.nav_frame,
-            text="취소",
-            width=100,
-            fg_color="#45475A",
-            hover_color="#585B70",
-            command=self.destroy
-        )
-        self.btn_cancel.pack(side="left", padx=20, pady=14)
-
-        self.btn_next = ctk.CTkButton(
-            self.nav_frame,
-            text="다음(N) >",
-            width=120,
-            fg_color="#89B4FA",
-            text_color="#11111B",
-            hover_color="#B4BEFE",
-            command=self._on_next_click
-        )
-        self.btn_next.pack(side="right", padx=20, pady=14)
-
-        self.btn_back = ctk.CTkButton(
-            self.nav_frame,
-            text="< 이전(B)",
+            text="종료",
             width=100,
             fg_color="#313244",
             hover_color="#45475A",
-            command=self._on_back_click
+            command=self.destroy
         )
-        self.btn_back.pack(side="right", padx=(0, 10), pady=14)
+        self.btn_cancel.pack(side="left", padx=24, pady=15)
+
+        self.btn_install = ctk.CTkButton(
+            self.nav_frame,
+            text="🚀 원클릭 통합 설치 시작",
+            font=ctk.CTkFont(size=15, weight="bold"),
+            width=220,
+            height=40,
+            fg_color="#89B4FA",
+            text_color="#11111B",
+            hover_color="#B4BEFE",
+            command=self._on_install_click
+        )
+        self.btn_install.pack(side="right", padx=24, pady=12)
 
         # Center Content Container Frame
-        self.content_container = ctk.CTkFrame(self, corner_radius=0, fg_color="#1E1E2E")
+        self.content_container = ctk.CTkFrame(self, corner_radius=0, fg_color="#181825")
         self.content_container.pack(fill="both", expand=True)
 
     def _clear_content_container(self):
@@ -119,137 +121,122 @@ class HackerBoardSetupWizardApp(ctk.CTk):
         self._clear_content_container()
 
         if step == 1:
-            self._render_step1_welcome()
+            self._render_step1_overview()
         elif step == 2:
-            self._render_step2_path()
+            self._render_step2_installing()
         elif step == 3:
-            self._render_step3_installing()
-        elif step == 4:
-            self._render_step4_finish()
+            self._render_step3_finish()
 
-    # Step 1: Welcome Overview
-    def _render_step1_welcome(self):
-        self.header_title.configure(text="⚡ 해커보드 라이브러리 일괄 설치 마법사에 오신 것을 환영합니다")
-        self.header_subtitle.configure(text="교수님의 1~14주차 실전사물인터넷보안실무 소스 및 외부 라이브러리를 일괄 자동 연동합니다.")
+    # Page 1: Intuitive Overview & Target Path Setup
+    def _render_step1_overview(self):
+        self.header_title.configure(text="⚡ HACKERBOARD 1~14주차 원클릭 통합 설치기")
+        self.header_subtitle.configure(text="버튼 클릭 한 번으로 교수님의 전체 실습 소스 및 외부 라이브러리가 아두이노 IDE에 설치됩니다.")
+        self.status_badge.configure(text=" 🟢 통합 설치 준비 완료 ", text_color="#A6E3A1")
 
-        self.btn_back.configure(state="disabled")
-        self.btn_next.configure(state="normal", text="다음(N) >")
-        self.btn_cancel.configure(state="normal", text="취소")
+        self.btn_install.configure(state="normal", text="🚀 원클릭 통합 설치 시작")
+        self.btn_cancel.configure(state="normal", text="종료")
 
-        frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=40, pady=30)
+        main_frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
+        main_frame.pack(fill="both", expand=True, padx=32, pady=20)
 
-        welcome_lbl = ctk.CTkLabel(
-            frame,
-            text="이 마법사는 클릭 한 번으로 교수님의 1~14주차 전체 소스와 외부 라이브러리를 아두이노 IDE에 자동 배치해 줍니다.",
+        # Included Modules Grid Container
+        grid_title = ctk.CTkLabel(
+            main_frame,
+            text="📦 일괄 자동 포함되는 1~14주차 주요 실습 및 라이브러리 목록:",
             font=ctk.CTkFont(size=14, weight="bold"),
             text_color="#CDD6F4"
         )
-        welcome_lbl.pack(anchor="w", pady=(0, 16))
+        grid_title.pack(anchor="w", pady=(0, 10))
 
-        features_box = ctk.CTkFrame(frame, corner_radius=10, fg_color="#181825")
-        features_box.pack(fill="x", pady=10)
+        grid_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
+        grid_frame.pack(fill="x", pady=(0, 16))
 
-        feature_items = [
-            "✅ 1주차~14주차 전체 실습 원본 소스코드 657개 파일 일괄 자동 연동",
-            "📡 RF 외부 라이브러리(VirtualWire.zip) 및 RFID, HW Keylogger, CAN 버스 라이브러리 자동 해제",
-            "💡 기초 실습 모듈 (Basic LED, RGB LED, Buzzer, LCD) 및 펌웨어 플래셔(avrdude) 포함",
-            "📂 아두이노 IDE 경로(OneDrive/문서/Arduino/libraries) 자동 감지 배치",
-            "🛠️ 아두이노 IDE 메뉴 [스케치 -> 라이브러리 포함하기] & [파일 -> 예제] 100% 자동 인식 변환"
+        # Module Cards
+        cards_data = [
+            ("💡 기초 사물인터넷 모듈", "Basic LED, RGB LED, Buzzer,\nLCD, avrdude 펌웨어 플래셔", "#313244"),
+            ("📡 무선통신 해킹 모듈", "RF_TX/RX 주파수 해킹,\nVirtualWire 전용 라이브러리", "#313244"),
+            ("🔑 스마트키 & 하드웨어", "RFID/NFC (MFRC522),\nUSB Keylogger 키로거 인젝션", "#313244"),
+            ("🚗 차량 & 산업통신 모듈", "BLE 블루투스, AP 공유기,\nModBus, CAN 버스 제어 해킹", "#313244"),
         ]
 
-        for item in feature_items:
-            lbl = ctk.CTkLabel(
-                features_box,
-                text=item,
-                font=ctk.CTkFont(size=13),
-                text_color="#A6E3A1"
-            )
-            lbl.pack(anchor="w", padx=20, pady=6)
+        for idx, (c_title, c_desc, c_bg) in enumerate(cards_data):
+            r = idx // 2
+            c = idx % 2
+            card = ctk.CTkFrame(grid_frame, corner_radius=10, fg_color=c_bg)
+            card.grid(row=r, column=c, padx=8, pady=6, sticky="nsew")
+            grid_frame.columnconfigure(c, weight=1)
 
-        info_lbl = ctk.CTkLabel(
-            frame,
-            text="계속하시려면 [다음] 버튼을 클릭하십시오.",
-            font=ctk.CTkFont(size=12),
-            text_color="#BAC2DE"
-        )
-        info_lbl.pack(anchor="w", pady=(20, 0))
+            ctk.CTkLabel(
+                card,
+                text=c_title,
+                font=ctk.CTkFont(size=13, weight="bold"),
+                text_color="#89B4FA"
+            ).pack(anchor="w", padx=14, pady=(10, 2))
 
-    # Step 2: Select Target Folder
-    def _render_step2_path(self):
-        self.header_title.configure(text="📂 아두이노 IDE 라이브러리 설치 경로 확인")
-        self.header_subtitle.configure(text="교수님의 소스가 배치될 아두이노 IDE 라이브러리 폴더를 지정하십시오.")
+            ctk.CTkLabel(
+                card,
+                text=c_desc,
+                font=ctk.CTkFont(size=11),
+                text_color="#BAC2DE",
+                justify="left"
+            ).pack(anchor="w", padx=14, pady=(0, 10))
 
-        self.btn_back.configure(state="normal")
-        self.btn_next.configure(state="normal", text="설치(I) >")
-        self.btn_cancel.configure(state="normal")
+        # Target Folder Path Section
+        path_card = ctk.CTkFrame(main_frame, corner_radius=10, fg_color="#1E1E2E")
+        path_card.pack(fill="x", pady=4)
 
-        frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=40, pady=30)
-
-        lbl = ctk.CTkLabel(
-            frame,
-            text="아두이노 IDE 라이브러리 설치 경로 (Arduino IDE Libraries Path):",
-            font=ctk.CTkFont(size=14, weight="bold"),
+        ctk.CTkLabel(
+            path_card,
+            text="📂 아두이노 IDE 라이브러리 설치 위치 (Arduino IDE Libraries Path):",
+            font=ctk.CTkFont(size=13, weight="bold"),
             text_color="#CDD6F4"
-        )
-        lbl.pack(anchor="w", pady=(0, 6))
+        ).pack(anchor="w", padx=16, pady=(10, 2))
 
-        path_box = ctk.CTkFrame(frame, fg_color="transparent")
-        path_box.pack(fill="x", pady=6)
+        entry_box = ctk.CTkFrame(path_card, fg_color="transparent")
+        entry_box.pack(fill="x", padx=16, pady=(0, 6))
 
         entry = ctk.CTkEntry(
-            path_box,
+            entry_box,
             textvariable=self.target_path_var,
-            font=ctk.CTkFont(size=13),
+            font=ctk.CTkFont(size=12),
             fg_color="#313244",
             border_color="#45475A"
         )
         entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
         btn_browse = ctk.CTkButton(
-            path_box,
-            text="찾아보기...",
-            width=110,
+            entry_box,
+            text="경로 변경...",
+            width=100,
             fg_color="#45475A",
             hover_color="#585B70",
             command=self._browse_folder
         )
         btn_browse.pack(side="right")
 
-        hint_lbl = ctk.CTkLabel(
-            frame,
-            text="💡 자동 감지됨: 사용자의 OneDrive/문서/Arduino/libraries 경로가 기본 선택됩니다.",
+        ctk.CTkLabel(
+            path_card,
+            text="💡 자동 감지됨: 해당 경로에 교수님 소스가 배치되며, 아두이노 IDE가 즉시 인식합니다.",
             font=ctk.CTkFont(size=11),
             text_color="#A6E3A1"
-        )
-        hint_lbl.pack(anchor="w", pady=(4, 16))
-
-        chk_env = ctk.CTkCheckBox(
-            frame,
-            text="⚙️ 윈도우 시스템/사용자 환경 변수(HACKERBOARD_HOME & PATH) 자동 등록",
-            variable=self.auto_env_var,
-            font=ctk.CTkFont(size=12),
-            text_color="#BAC2DE"
-        )
-        chk_env.pack(anchor="w", pady=6)
+        ).pack(anchor="w", padx=16, pady=(0, 10))
 
     def _browse_folder(self):
         chosen = filedialog.askdirectory(initialdir=self.target_path_var.get())
         if chosen:
             self.target_path_var.set(chosen)
 
-    # Step 3: Installing Progress
-    def _render_step3_installing(self):
-        self.header_title.configure(text="⏳ 전체 소스 복사 및 외부 라이브러리 연동 진행 중")
-        self.header_subtitle.configure(text="교수님의 소스코드를 복사하고 VirtualWire 등 외부 라이브러리를 자동 구성하고 있습니다.")
+    # Page 2: Real-Time Installation Progress
+    def _render_step2_installing(self):
+        self.header_title.configure(text="⏳ 교수님 소스코드 & 외부 라이브러리 일괄 연동 중")
+        self.header_subtitle.configure(text="전체 소스코드를 복사하고 아두이노 IDE 예제 메뉴[파일 -> 예제] 인식 구조로 자동 변환합니다.")
+        self.status_badge.configure(text=" ⚡ 소스 배치 중... ", text_color="#FAB387")
 
-        self.btn_back.configure(state="disabled")
-        self.btn_next.configure(state="disabled", text="설치 중...")
+        self.btn_install.configure(state="disabled", text="⏳ 통합 설치 진행 중...")
         self.btn_cancel.configure(state="disabled")
 
         frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=40, pady=20)
+        frame.pack(fill="both", expand=True, padx=32, pady=20)
 
         self.lbl_status = ctk.CTkLabel(
             frame,
@@ -263,15 +250,14 @@ class HackerBoardSetupWizardApp(ctk.CTk):
         self.progress_bar.set(0.0)
         self.progress_bar.pack(fill="x", pady=(0, 12))
 
-        # Realtime Log Box
         self.log_text = ctk.CTkTextbox(
             frame,
             font=ctk.CTkFont(family="Consolas", size=11),
-            fg_color="#181825",
+            fg_color="#11131F",
             text_color="#CDD6F4",
             wrap="word"
         )
-        self.log_text.pack(fill="both", expand=True, pady=6)
+        self.log_text.pack(fill="both", expand=True, pady=4)
 
         # Start Installation Thread
         threading.Thread(target=self._run_install_thread, daemon=True).start()
@@ -291,108 +277,116 @@ class HackerBoardSetupWizardApp(ctk.CTk):
             self.after(0, self._update_install_progress, ratio, msg)
 
         def log_cb(level, msg):
-            self.after(0, self._append_wizard_log, level, msg)
+            self.after(0, self._append_log_line, level, msg)
 
         try:
             res = engine.run_installation(progress_callback=progress_cb, log_callback=log_cb)
-            self.after(0, self._on_wizard_complete, True, res)
+            self.after(0, self._on_install_complete, True, res)
         except Exception as e:
-            self.after(0, self._on_wizard_complete, False, str(e))
+            self.after(0, self._on_install_complete, False, str(e))
 
     def _update_install_progress(self, ratio, msg):
         self.progress_bar.set(ratio)
         self.lbl_status.configure(text=msg)
 
-    def _append_wizard_log(self, level, msg):
+    def _append_log_line(self, level, msg):
         timestamp = time.strftime("%H:%M:%S")
         self.log_text.configure(state="normal")
         self.log_text.insert("end", f"[{timestamp}] [{level}] {msg}\n")
         self.log_text.see("end")
         self.log_text.configure(state="disabled")
 
-    def _on_wizard_complete(self, success, result):
+    def _on_install_complete(self, success, result):
         if success:
             self.installed_result = result
-            self._show_step(4)
+            self._show_step(3)
         else:
             messagebox.showerror("설치 오류", f"설치 중 오류가 발생했습니다:\n{result}")
-            self._show_step(2)
+            self._show_step(1)
 
-    # Step 4: Finish
-    def _render_step4_finish(self):
-        self.header_title.configure(text="🎉 해커보드 라이브러리 일괄 설치 완료!")
-        self.header_subtitle.configure(text="교수님의 원본 소스와 VirtualWire 외부 라이브러리가 아두이노 IDE에 완벽 배치되었습니다.")
+    # Page 3: Intuitive Finish & Usage Guide
+    def _render_step3_finish(self):
+        self.header_title.configure(text="🎉 교수님 소스 & 외부 라이브러리 연동 완료!")
+        self.header_subtitle.configure(text="아두이노 IDE를 열면 예제[파일 -> 예제] 및 라이브러리 메뉴에서 바로 사용 가능합니다.")
+        self.status_badge.configure(text=" ✅ 연동 완료 ", text_color="#A6E3A1")
 
-        self.btn_back.configure(state="disabled")
-        self.btn_next.configure(state="normal", text="마침(F)")
+        self.btn_install.configure(state="normal", text="마침 (Finish)", command=self._on_finish_click)
         self.btn_cancel.configure(state="disabled")
 
         frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=40, pady=30)
+        frame.pack(fill="both", expand=True, padx=32, pady=24)
 
-        badge_box = ctk.CTkFrame(frame, corner_radius=10, fg_color="#181825")
-        badge_box.pack(fill="x", pady=(0, 16))
+        success_box = ctk.CTkFrame(frame, corner_radius=10, fg_color="#1E1E2E")
+        success_box.pack(fill="x", pady=(0, 16))
 
-        success_lbl = ctk.CTkLabel(
-            badge_box,
-            text="✅ 교수님 원본 소스 & 외부 라이브러리(VirtualWire 등) 연동 완료!",
+        ctk.CTkLabel(
+            success_box,
+            text="🎉 1~14주차 실무 소스 및 외부 라이브러리(VirtualWire 등) 배치 완료!",
             font=ctk.CTkFont(size=16, weight="bold"),
             text_color="#A6E3A1"
-        )
-        success_lbl.pack(anchor="w", padx=20, pady=(16, 6))
+        ).pack(anchor="w", padx=20, pady=(16, 6))
 
         if self.installed_result:
             summary_txt = (
                 f"・ 설치 경로: {self.installed_result['target_dir']}\n"
-                f"・ 신규 설치: {self.installed_result['installed_count']}개 파일\n"
-                f"・ 중복 제외: {self.installed_result['skipped_count']}개 파일\n"
-                f"・ 아두이노 IDE 등록 라이브러리: {len(self.installed_result.get('formatted_libs', []))}개 세트"
+                f"・ 신규 복사된 소스: {self.installed_result['installed_count']}개 파일\n"
+                f"・ 중복 제외(보존): {self.installed_result['skipped_count']}개 파일\n"
+                f"・ 아두이노 IDE 수록 라이브러리: {len(self.installed_result.get('formatted_libs', []))}개 세트"
             )
         else:
-            summary_txt = "설치가 정상 완료되었습니다."
+            summary_txt = "설치가 정상적으로 완료되었습니다."
 
-        sum_lbl = ctk.CTkLabel(
-            badge_box,
+        ctk.CTkLabel(
+            success_box,
             text=summary_txt,
-            font=ctk.CTkFont(size=13),
+            font=ctk.CTkFont(size=12),
             text_color="#CDD6F4",
             justify="left"
-        )
-        sum_lbl.pack(anchor="w", padx=20, pady=(0, 16))
+        ).pack(anchor="w", padx=20, pady=(0, 16))
 
-        guide_lbl = ctk.CTkLabel(
-            frame,
-            text="💡 아두이노 IDE를 열면 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에서 즉시 소스를 사용하실 수 있습니다.",
-            font=ctk.CTkFont(size=12, weight="bold"),
+        # Usage Guide Box
+        guide_box = ctk.CTkFrame(frame, corner_radius=10, fg_color="#181825")
+        guide_box.pack(fill="x", pady=4)
+
+        ctk.CTkLabel(
+            guide_box,
+            text="💡 아두이노 IDE에서의 사용 안내:",
+            font=ctk.CTkFont(size=13, weight="bold"),
             text_color="#89B4FA"
-        )
-        guide_lbl.pack(anchor="w", pady=10)
+        ).pack(anchor="w", padx=16, pady=(12, 4))
+
+        ctk.CTkLabel(
+            guide_box,
+            text="1. 아두이노 IDE를 실행합니다.\n"
+                 "2. [스케치] ➔ [라이브러리 포함하기] 메뉴에서 교수님의 각 항목 라이브러리를 확인합니다.\n"
+                 "3. [파일] ➔ [예제] 메뉴에 주차별로 추가된 예제 코드를 원클릭으로 열어 실행합니다.",
+            font=ctk.CTkFont(size=12),
+            text_color="#BAC2DE",
+            justify="left"
+        ).pack(anchor="w", padx=16, pady=(0, 12))
 
         chk_open = ctk.CTkCheckBox(
             frame,
-            text="📂 완료 후 아두이노 IDE 라이브러리 설치 폴더 열기",
+            text="📂 마침 누를 때 아두이노 IDE 라이브러리 폴더 열기",
             variable=self.open_folder_var,
             font=ctk.CTkFont(size=12),
-            text_color="#BAC2DE"
+            text_color="#CDD6F4"
         )
-        chk_open.pack(anchor="w", pady=10)
+        chk_open.pack(anchor="w", pady=12)
 
-    # Navigation Click Handlers
-    def _on_next_click(self):
-        if self.current_step == 1:
-            self._show_step(2)
-        elif self.current_step == 2:
-            self._show_step(3)
-        elif self.current_step == 4:
-            if self.open_folder_var.get() and self.installed_result:
-                target_p = self.installed_result.get('target_dir')
-                if target_p and os.path.exists(target_p):
-                    os.startfile(target_p)
-            self.destroy()
+    def _on_install_click(self):
+        target_p = self.target_path_var.get().strip()
+        if not target_p:
+            messagebox.showwarning("경고", "설치 경로를 입력해 주세요.")
+            return
+        self._show_step(2)
 
-    def _on_back_click(self):
-        if self.current_step == 2:
-            self._show_step(1)
+    def _on_finish_click(self):
+        if self.open_folder_var.get() and self.installed_result:
+            target_p = self.installed_result.get('target_dir')
+            if target_p and os.path.exists(target_p):
+                os.startfile(target_p)
+        self.destroy()
 
 def main():
     app = HackerBoardSetupWizardApp()

@@ -1,7 +1,7 @@
 """
 HackerBoard Real Professor Source Downloader & Installer Engine
 Chronologically ordered according to the Professor's 14-Week Curriculum PDFs.
-Installs ALL professor source files, examples, and external libraries (VirtualWire, MFRC522, Keylogger, CAN, ModBus, Basic IoT) ALL AT ONCE in one click.
+Installs ALL professor source files, examples, and external libraries (VirtualWire, LiquidCrystal_I2C, MFRC522, Keylogger, CAN, ModBus, Basic IoT) ALL AT ONCE in one click.
 Auto-formats all installed folders into 100% compliant Arduino IDE libraries.
 """
 import os
@@ -182,9 +182,13 @@ class HackerBoardInstallerEngine:
                         except Exception as ec:
                             log("ERROR", f"{f} 설치 실패: {ec}")
 
-            cur_ratio = 0.25 + (0.6 * (idx / max(total_folders, 1)))
+            cur_ratio = 0.25 + (0.55 * (idx / max(total_folders, 1)))
             update_progress(cur_ratio, f"주차별 소스 모듈 처리 중 ({idx}/{total_folders})...")
             time.sleep(0.04)
+
+        # Ensure LiquidCrystal_I2C is generated as a standalone top-level library AND injected into Basic-04.LCD
+        update_progress(0.82, "LiquidCrystal_I2C LCD 외부 라이브러리 패치 및 연동 중...")
+        self._ensure_liquidcrystal_i2c_library(log)
 
         # Post-Processing: Standardize all installed folders into 100% compliant Arduino IDE libraries
         update_progress(0.88, "아두이노 IDE 표준 라이브러리 규격(library.properties 및 examples 구조) 자동 변환 중...")
@@ -206,7 +210,7 @@ class HackerBoardInstallerEngine:
                 
         update_progress(1.0, "전체 소스 및 라이브러리 일괄 설치 완료!")
         log("INFO", f"==========================================")
-        log("SUCCESS", "🎉 교수님 1~14주차 전체 원본 소스 및 외부 라이브러리(VirtualWire 등) 아두이노 IDE 설치 완료!")
+        log("SUCCESS", "🎉 교수님 1~14주차 전체 원본 소스 및 외부 라이브러리(LiquidCrystal_I2C, VirtualWire 등) 아두이노 IDE 설치 완료!")
         log("INFO", f"✨ 총 {len(formatted_libs)}개 아두이노 라이브러리가 [스케치 -> 라이브러리 포함하기] 및 [파일 -> 예제] 메뉴에 완벽히 등록되었습니다.")
         log("INFO", f"💡 설치 및 인식 등록된 아두이노 라이브러리 목록:")
         for libname in formatted_libs[:15]:
@@ -222,7 +226,58 @@ class HackerBoardInstallerEngine:
             "target_dir": self.target_dir,
             "formatted_libs": formatted_libs
         }
+
+    def _ensure_liquidcrystal_i2c_library(self, log_func):
+        """
+        Locates LiquidCrystal_I2C.h / .cpp inside prof_source_root,
+        1. Creates standalone libraries/LiquidCrystal_I2C/ library with library.properties.
+        2. Injects LiquidCrystal_I2C.h / .cpp directly into Basic-04.LCD/ so LCD.ino compiles with zero errors!
+        """
+        lcm_h = None
+        lcm_cpp = None
         
+        for root, dirs, files in os.walk(self.prof_source_root):
+            for f in files:
+                if f == "LiquidCrystal_I2C.h" and not lcm_h:
+                    lcm_h = os.path.join(root, f)
+                elif f == "LiquidCrystal_I2C.cpp" and not lcm_cpp:
+                    lcm_cpp = os.path.join(root, f)
+
+        if lcm_h and lcm_cpp:
+            # 1. Create standalone LiquidCrystal_I2C library in Arduino/libraries/
+            lcm_lib_dir = os.path.join(self.target_dir, "LiquidCrystal_I2C")
+            os.makedirs(lcm_lib_dir, exist_ok=True)
+            shutil.copy2(lcm_h, os.path.join(lcm_lib_dir, "LiquidCrystal_I2C.h"))
+            shutil.copy2(lcm_cpp, os.path.join(lcm_lib_dir, "LiquidCrystal_I2C.cpp"))
+            
+            lcm_prop = os.path.join(lcm_lib_dir, "library.properties")
+            if not os.path.exists(lcm_prop):
+                with open(lcm_prop, "w", encoding="utf-8") as f:
+                    f.write("""name=LiquidCrystal_I2C
+version=1.1.2
+author=Frank de Brabander
+maintainer=Marco Schwartz
+sentence=A library for I2C LCD displays.
+paragraph=Allows communication with I2C LCD displays like 16x2 and 20x4.
+category=Display
+url=https://github.com/johnrickman/LiquidCrystal_I2C
+architectures=*
+""")
+            safe_log("SUCCESS", "LiquidCrystal_I2C 아두이노 대표 외부 라이브러리 독립 등록 완료!", log_func)
+
+            # 2. Inject directly into Basic-04.LCD folder so local include "LiquidCrystal_I2C.h" finds it
+            lcd_dir = os.path.join(self.target_dir, "Basic-04.LCD")
+            if os.path.exists(lcd_dir):
+                shutil.copy2(lcm_h, os.path.join(lcd_dir, "LiquidCrystal_I2C.h"))
+                shutil.copy2(lcm_cpp, os.path.join(lcd_dir, "LiquidCrystal_I2C.cpp"))
+
+                lcd_ex_dir = os.path.join(lcd_dir, "examples", "LCD")
+                if os.path.exists(lcd_ex_dir):
+                    shutil.copy2(lcm_h, os.path.join(lcd_ex_dir, "LiquidCrystal_I2C.h"))
+                    shutil.copy2(lcm_cpp, os.path.join(lcd_ex_dir, "LiquidCrystal_I2C.cpp"))
+
+                safe_log("SUCCESS", "Basic-04.LCD 모듈에 LiquidCrystal_I2C.h / .cpp 컴파일 헤더 주입 완료!", log_func)
+
     def _standardize_all_arduino_libraries(self, log_func) -> list:
         """
         Scans all top-level folders inside target_dir and converts them to 100% valid Arduino IDE libraries:
